@@ -49,7 +49,8 @@ class Settings:
     force: bool = False
     win: int = 1600
     overlap: int = 400
-    jpeg_quality: int = 85
+    image_format: str = "webp"     # webp | jpeg (embedded page images)
+    image_quality: int = 80
 
 
 @dataclass
@@ -184,7 +185,7 @@ class Runner:
         m = {"render_s": round(time.time() - t, 1)}
         t = time.time()
         dest = write_html(split(out, bounds), f"{self.series.title} – Chương {ch.label}", self.output_path(ch),
-                          self.s.jpeg_quality)
+                          self.s.image_quality, self.s.image_format)
         m.update(export_s=round(time.time() - t, 1), output=str(dest), output_mb=round(dest.stat().st_size / 1e6, 2))
         log.info("ch%s -> %s (%.1f MB)", ch.label, dest, m["output_mb"])
         return m

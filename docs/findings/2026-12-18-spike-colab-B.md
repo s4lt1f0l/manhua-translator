@@ -135,3 +135,32 @@
   4. Dùng LaMa thay cho Telea với chữ trên nền tranh.
   5. Gọi song song nhiều lô (`-np 4`).
 - **Cache trên Drive** để không phải tải lại 9.9 GB mỗi phiên.
+
+## Cập nhật: chạy bằng pipeline `mt` (Colab T4, 2026-12-18)
+
+Lệnh: `mt translate <link chương 633>`, model Qwen3-14B Q4_K_M, OCR bằng onnxruntime-gpu.
+
+| Bước | Spike | Pipeline `mt` |
+|---|---|---|
+| Tải 55 trang | — | 27.6 s |
+| OCR | 206 s (CPU) | **29.8 s (CUDA)**, 70 bóng thoại, điểm OCR trung bình 0.971 |
+| Nạp model | 68–102 s | 50 s |
+| Dịch | 196 s, 78 bóng | **84 s**, 70 bóng, 3 lượt gọi, 3,831 token prompt + 1,510 token sinh, ~19 token/s |
+| Xóa chữ, chèn chữ, xuất file | — | 4.5 s, file HTML 10.4 MB |
+| **Tổng mỗi chương** (model đã nạp sẵn) | ~7–8 phút | **~2.5 phút** |
+
+**Chất lượng:**
+- Glossary bắt buộc được áp dụng đúng: Thương Thích Thiên, Trụ Thiên Thần Đế, Trụ Thiên Châu, Hỗn Độn, Bức tường Hỗn Độn, Long Hoàng, Long Hậu, Đông Thần Vực, Huyền Thần Đại Hội, Vân Triệt, Mạt Lỵ.
+- 12/70 bóng có độ tin cậy OCR thấp. Pipeline bỏ qua các bóng này và giữ nguyên chữ tiếng Anh, nên không còn tình trạng model bịa nội dung.
+  - Đổi lại, 17% số bóng không được dịch.
+- Tên chưa có trong glossary bị dịch không nhất quán:
+  - Wu Jike: chỗ giữ nguyên "Wu Jike", chỗ dịch thành "Vũ Cốc".
+  - "Mr. Mu Yu" bị dịch thành "Chủ Mu Vũ".
+  - Ancestral Punisher Sword bị dịch thành "Lệnh Thần Cổ kiếm".
+  - Cần thêm các tên này vào glossary.
+- Onnxruntime-gpu 1.32 in cảnh báo `No registered plugin EP device found for 'CUDAExecutionProvider'`, nhưng OCR vẫn nhanh gấp khoảng 7 lần. Nghĩa là GPU vẫn được dùng. Có thể bỏ qua cảnh báo này.
+
+**Ước tính cho 100 chương** (dựa trên số đo trên):
+- Khoảng 2.5 phút × 100 ≈ **4–4.5 giờ GPU**, cộng khoảng 5 phút cài đặt mỗi phiên.
+- Khoảng 540k token.
+- Output khoảng 1 GB.

@@ -55,9 +55,18 @@ def test_write_html_single_file(tmp_path):
     pages = [np.full((30, 20, 3), c, np.uint8) for c in (0, 128, 255)]
     p = write_html(pages, "T <1>", tmp_path / "x.html")
     h = p.read_text(encoding="utf-8")
-    imgs = re.findall(r'data:image/jpeg;base64,([^"]+)', h)
+    imgs = re.findall(r'data:image/webp;base64,([^"]+)', h)
     assert len(imgs) == 3 and "<title>T &lt;1&gt;</title>" in h
-    assert Image.open(__import__("io").BytesIO(base64.b64decode(imgs[1]))).size == (20, 30)
+    im = Image.open(__import__("io").BytesIO(base64.b64decode(imgs[1])))
+    assert im.format == "WEBP" and im.size == (20, 30)
+    # scroll-position key is the title as a JS string literal, with "<" escaped so it can't close the script
+    assert '"mt-pos:" + "T \\u003c1>"' in h and "</script>" in h.split("mt-pos:")[1]
+    assert "data:image/jpeg" in write_html(pages, "T", tmp_path / "j.html", fmt="jpeg").read_text(encoding="utf-8")
+
+
+def test_write_html_tall_page_falls_back_to_jpeg(tmp_path):
+    h = write_html([np.zeros((16400, 4, 3), np.uint8)], "T", tmp_path / "t.html").read_text(encoding="utf-8")
+    assert "data:image/jpeg;base64," in h and "data:image/webp" not in h
 
 
 class FakeOCR:
@@ -114,7 +123,7 @@ def test_pipeline_end_to_end_with_cache_and_rerender(tmp_path, chapter_folder, m
     out = r.run([ch])
     assert out == [tmp_path / "out" / "myseries_chidx1_vi.html"]
     html = out[0].read_text(encoding="utf-8")
-    assert html.count("data:image/jpeg;base64,") == 2 and "My Series" in html
+    assert html.count("data:image/webp;base64,") == 2 and "My Series" in html
     cdir = tmp_path / "work" / "myseries" / "idx1"
     trans = json.loads((cdir / "trans.json").read_text(encoding="utf-8"))
     assert [b["vi"] for b in trans] == ["Chào Vân Triệt"]

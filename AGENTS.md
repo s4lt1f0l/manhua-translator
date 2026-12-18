@@ -39,6 +39,8 @@ glossaries/<name>.tsv     shared hint glossaries (xianxia-address.tsv)
 notebooks/                colab_pipeline.ipynb (run the package), spike_colab_B.ipynb (historical spike)
 docs/superpowers/specs/   design docs (Vietnamese)
 docs/findings/            spike/benchmark results (Vietnamese)
+docs/design-rules/        binding rules per component (Vietnamese); read before changing that component
+                          output-html.md -> mt/export.py
 dist/manhua-translator.zip  package zip for Colab upload (rebuild after code changes)
 output/                   translated chapters, 1 file each (e.g. against-the-gods_ch633_vi.html)
 ```
