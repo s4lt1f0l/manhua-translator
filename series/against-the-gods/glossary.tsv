@@ -1,0 +1,29 @@
+# Glossary: Against the Gods (逆天邪神 – Nghịch Thiên Tà Thần)
+# Columns (TAB-separated): source_term	vi	origin	note
+#   source_term : term as it appears in the source (English scanlation or Chinese raw); matched case-insensitively
+#   vi          : required Vietnamese rendering (Hán-Việt)
+#   origin      : user = confirmed by the reader (never overwritten) | auto = added by tool/Claude, needs review
+# Longer terms must come before shorter ones that they contain.
+source_term	vi	origin	note
+Yun Che	Vân Triệt	auto	云澈 – main character
+Yun Chi	Vân Triệt	auto	OCR misread of "YUN CHE" seen in ch633
+Jasmine	Mạt Lỵ	auto	茉莉
+Cang Shitian	Thương Thích Thiên	auto	苍释天
+Eternal Heaven God Emperor	Trụ Thiên Thần Đế	auto	宙天神帝; model wrote "Thiên Hằng" in ch633
+Eternal Heaven Emperor	Trụ Thiên Thần Đế	auto	宙天神帝
+Eternal Heaven Pearl	Trụ Thiên Châu	auto	宙天珠
+Eternal Heaven	Trụ Thiên	auto	宙天
+Wall of Primal Chaos	Bức tường Hỗn Độn	auto	混沌壁; model wrote "Hư Vô Nguyên Thủy" in ch633
+Primal Chaos	Hỗn Độn	auto	混沌
+Primordial Chaos	Hỗn Độn	auto	混沌 (alt. EN spelling in ch633)
+Primitive Chaos	Hỗn Độn	auto	混沌 (alt. EN spelling in ch633)
+Dragon Monarch	Long Hoàng	auto	龙皇; model wrote "Long Vương"
+Dragon Queen	Long Hậu	auto	model wrote "Long Vương" (wrong person)
+Dragon God Realm	Long Thần Giới	auto	龙神界
+Eastern Divine Region	Đông Thần Vực	auto	东神域; model wrote "vùng Thần Đông"
+Western Divine Region	Tây Thần Vực	auto	西神域
+Southern Divine Region	Nam Thần Vực	auto	南神域
+Northern Divine Region	Bắc Thần Vực	auto	北神域
+Realm of Gods	Thần Giới	auto	神界
+Profound God Conference	Huyền Thần Đại Hội	auto	玄神大会
+Moon God Emperor	Nguyệt Thần Đế	auto	月神帝

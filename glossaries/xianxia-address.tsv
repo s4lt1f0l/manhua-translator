@@ -1,0 +1,124 @@
+# Shared genre glossary: xianxia / cổ trang terms of address, sect structure.
+# Used as HINTS (model applies them only when the context fits), unlike series/<slug>/glossary.tsv (mandatory).
+# Built 2026-12-18 by joining on the Chinese term:
+#   EN <-> ZH : Immortal Mountain, Terms of Address  https://immortalmountain.wordpress.com/glossary/terms-of-address/
+#   ZH <-> HV : Dịch Hán Việt, Xưng hô tông môn       https://dichhanviet.com/thuat-ngu/xung-ho-tong-mon
+#   + the quick table pasted by the user (Fellow Daoist, Sect Master, This one, Your Excellency, This Seat, Young Master)
+# Columns: source_term<TAB>vi<TAB>origin<TAB>note   (EN and ZH rows; longer terms before shorter ones they contain)
+source_term	vi	origin	note
+Senior Martial Brother	Sư huynh	auto	师兄: nam cùng thầy, nhập môn trước (theo thời điểm nhập môn, không theo tuổi)
+Senior Apprentice-Brother	Sư huynh	auto	师兄
+Senior Brother	Sư huynh	auto	师兄: nam cùng thầy, nhập môn trước
+Junior Martial Brother	Sư đệ	auto	师弟
+Junior Apprentice-Brother	Sư đệ	auto	师弟
+Junior Brother	Sư đệ	auto	师弟: nam cùng thầy, nhập môn sau
+Senior Martial Sister	Sư tỷ	auto	师姐
+Senior Sister	Sư tỷ	auto	师姐: nữ cùng thầy, nhập môn trước
+Junior Martial Sister	Sư muội	auto	师妹
+Junior Sister	Sư muội	auto	师妹: nữ cùng thầy, nhập môn sau
+Martial Grandfather	Sư tổ	auto	师祖/师公: thầy của sư phụ
+Grandmaster	Sư tổ	auto	师祖/师公: thầy của sư phụ (không phải "đại sư")
+Martial Uncle	Sư thúc	auto	师叔 = sư đệ của sư phụ; nếu là sư huynh của sư phụ (师伯) thì "Sư bá"
+Uncle-Master	Sư thúc	auto	师叔/师伯 như trên
+Martial Aunt	Sư cô	auto	师姑: sư tỷ/muội của sư phụ
+Martial Nephew	Sư điệt	auto	师侄
+Martial Niece	Sư điệt	auto	师侄
+Sect Master	Tông chủ	auto	宗主/掌门: người đứng đầu tông môn (còn gọi Chưởng môn)
+Sect Leader	Tông chủ	auto	宗主/掌门
+Supreme Elder	Thái thượng trưởng lão	auto	太上长老: trưởng lão ẩn cư, tu vi cao nhất môn phái
+Grand Elder	Thái thượng trưởng lão	auto	太上长老
+Elder	Trưởng lão	auto	长老: bậc cao trong môn phái. Nhưng "Elder <họ>" (赵老) = "<họ> lão", vd Elder Zhao → Triệu lão
+Old Ancestor	Lão tổ	auto	老祖: người tu vi cao nhất/tổ tiên của tông môn, gia tộc
+Master	Sư phụ	auto	师父/师尊: thầy trực tiếp ("Sư tôn" kính hơn). KHÔNG áp dụng cho "Sect Master" (Tông chủ), "Young Master" (Công tử)
+Fellow Daoist	Đạo hữu	auto	道友: gọi tu sĩ ngang hàng, trung tính
+Senior	Tiền bối	auto	前辈: gọi người tu vi/vai vế cao hơn (không nhất thiết lớn tuổi hơn)
+This junior	Vãn bối	auto	晚辈: tự xưng khi nói với bề trên
+Junior	Vãn bối	auto	晚辈: hậu bối; khi tự xưng với bề trên dùng "vãn bối"
+Little friend	Tiểu hữu	auto	小友: bề trên gọi người trẻ thân thiện
+Young friend	Tiểu hữu	auto	小友
+This one	Tại hạ	auto	在下: tự xưng khiêm tốn với người lạ/ngang vai
+Your Excellency	Các hạ	auto	阁下: "ngài" trang trọng, giữ khoảng cách
+This Seat	Bổn tọa	auto	本座: tự xưng bề trên, uy quyền, hơi ngạo (tông chủ, ma đầu)
+This Sovereign	Bổn tọa	auto	本座 (một số bản EN dịch vậy)
+This old man	Lão phu	auto	老夫: người già (thường tu vi cao) tự xưng
+This old woman	Lão thân	auto	老身: bà lão tự xưng
+This poor Daoist	Bần đạo	auto	贫道: đạo sĩ tự xưng
+This humble Daoist	Bần đạo	auto	贫道
+Fairy	Tiên tử	auto	仙子: gọi nữ tu xinh đẹp, tôn nhã
+True Person	Chân nhân	auto	真人: tôn xưng tu sĩ đạo hạnh cao
+Zhenren	Chân nhân	auto	真人
+Daoist Priest	Đạo trưởng	auto	道长: gọi đạo sĩ, lịch sự hơi xa cách
+Closed-door disciple	Quan môn đệ tử	auto	关门弟子: đệ tử cuối cùng của sư phụ
+Core disciple	Chân truyền đệ tử	auto	真传/核心弟子: người được truyền thừa thật sự
+Inner disciple	Nội môn đệ tử	auto	内门
+Outer disciple	Ngoại môn đệ tử	auto	外门
+Disciple	Đệ tử	auto	弟子; cũng là cách đệ tử tự xưng với thầy
+Deacon	Chấp sự	auto	执事: lo việc vặt của môn phái
+Saintess	Thánh nữ	auto	圣女: truyền nhân được tông môn bồi dưỡng
+Holy Son	Thánh tử	auto	圣子
+Righteous path	Chính đạo	auto	正道
+Demonic path	Ma đạo	auto	魔道
+Cultivation world	Tu chân giới	auto	修真界
+Young Master	Công tử	auto	公子 (gọi lịch sự); nếu là người hầu gọi con nhà chủ (少爷) thì "Thiếu gia"
+Miss	Tiểu thư	auto	小姐: cô gái nhà khá giả
+Big Brother	Đại ca	auto	大哥: nam ngang/lớn tuổi hơn; cũng là "đại ca" của băng nhóm
+Big Sister	Đại tỷ	auto	大姐
+Boss	Lão đại	auto	老大: thủ lĩnh băng nhóm
+在下	tại hạ	auto	tự xưng khiêm tốn
+晚辈	vãn bối	auto	tự xưng với bề trên
+本座	bổn tọa	auto	tự xưng bề trên, uy quyền
+本尊	bổn tôn	auto	tự xưng cao ngạo hơn bổn tọa; cũng nghĩa "bản thể" (khác phân thân)
+老夫	lão phu	auto	người già tự xưng
+老身	lão thân	auto	bà lão tự xưng
+贫道	bần đạo	auto	đạo sĩ tự xưng
+贫僧	bần tăng	auto	nhà sư tự xưng
+小女子	tiểu nữ tử	auto	cô gái tự xưng khiêm tốn
+本宫	bổn cung	auto	phi tần/công chúa/cung chủ tự xưng
+朕	trẫm	auto	hoàng đế tự xưng
+道友	đạo hữu	auto	tu sĩ ngang hàng
+前辈	tiền bối	auto	người tu vi cao hơn
+小友	tiểu hữu	auto	bề trên gọi người trẻ thân thiện
+阁下	các hạ	auto	"ngài" trang trọng
+兄台	huynh đài	auto	nam ngang tuổi, lịch sự
+仙子	tiên tử	auto	nữ tu xinh đẹp
+真人	chân nhân	auto	tu sĩ đạo hạnh cao
+老祖	lão tổ	auto	tổ tiên/người mạnh nhất tông môn
+道长	đạo trưởng	auto	gọi đạo sĩ
+师尊	sư tôn	auto	thầy, kính hơn sư phụ
+师父	sư phụ	auto	thầy trực tiếp
+师傅	sư phụ	auto	thầy
+师兄	sư huynh	auto
+师姐	sư tỷ	auto
+师弟	sư đệ	auto
+师妹	sư muội	auto
+师叔	sư thúc	auto	sư đệ của thầy
+师伯	sư bá	auto	sư huynh của thầy
+师姑	sư cô	auto	sư tỷ/muội của thầy
+师祖	sư tổ	auto	thầy của thầy
+师娘	sư nương	auto	vợ của thầy
+师侄	sư điệt	auto
+关门弟子	quan môn đệ tử	auto
+真传弟子	chân truyền đệ tử	auto
+核心弟子	hạch tâm đệ tử	auto	tự nhiên hơn: chân truyền đệ tử
+弟子	đệ tử	auto
+掌门	chưởng môn	auto
+宗主	tông chủ	auto
+太上长老	thái thượng trưởng lão	auto
+长老	trưởng lão	auto
+执事	chấp sự	auto
+宗门	tông môn	auto
+门派	môn phái	auto
+世家	thế gia	auto
+家族	gia tộc	auto
+外门	ngoại môn	auto
+内门	nội môn	auto
+圣女	thánh nữ	auto
+圣子	thánh tử	auto
+正道	chính đạo	auto
+魔道	ma đạo	auto
+修真界	tu chân giới	auto
+公子	công tử	auto
+小姐	tiểu thư	auto
+大哥	đại ca	auto
+大姐	đại tỷ	auto
+老大	lão đại	auto

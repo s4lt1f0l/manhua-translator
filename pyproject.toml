@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "manhua-translator"
+version = "0.1.0"
+description = "Translate manhua chapters to Vietnamese with self-hosted models (no external APIs)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "pillow>=10.1",
+    "requests",
+    "rapidocr>=3.0",
+    "onnxruntime",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+mt = "mt.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mt*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: needs downloaded models or network"]
+addopts = "-m 'not slow'"

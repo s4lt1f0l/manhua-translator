@@ -1,0 +1,15 @@
+# environments / build
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+dist/
+*.part
+*.tmp
+
+# editor
+.vscode/
+
+# chapter images and translations: third-party comic content, private reading only — never publish
+work/
+output/

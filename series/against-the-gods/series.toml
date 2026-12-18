@@ -1,0 +1,7 @@
+# Per-series settings used in the translation prompt and the credit filter.
+title = "Against the Gods (逆天邪神 – Nghịch Thiên Tà Thần)"
+style = "cổ trang tu tiên: xưng hô ta/ngươi, hắn, lão phu, bổn vương... theo ngữ cảnh và vai vế"
+# shared hint glossaries from glossaries/<name>.tsv (terms of address etc.)
+glossaries = ["xianxia-address"]
+# extra regexes (case-insensitive) for scanlator credits / watermarks seen on this series
+junk = ["cypher", "cyfuer", "quma", "palestine", "balfour"]

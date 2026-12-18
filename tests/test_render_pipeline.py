@@ -1,0 +1,152 @@
+import base64
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw
+
+from mt import pipeline, runtime
+from mt.export import write_html
+from mt.models import Bubble, Line
+from mt.pipeline import Runner, Settings, render_dir
+from mt.render import fit, render, wrap
+from mt.sources import LocalSource
+
+
+def bubble_page(text_rows=(("HELLO THERE", 100),)):
+    """White page with black 'text' bars (stand-ins for lettering) inside a white bubble on grey art."""
+    img = Image.new("RGB", (400, 600), (90, 90, 90))
+    d = ImageDraw.Draw(img)
+    d.ellipse([40, 40, 360, 300], fill=(255, 255, 255), outline=(0, 0, 0), width=3)
+    for _, y in text_rows:
+        d.rectangle([120, y, 280, y + 18], fill=(0, 0, 0))
+    return np.array(img)
+
+
+def test_wrap_and_fit_respect_box():
+    f, lines, lh = fit("Ha ha ha, ta không biết can đảm của ta có tăng lên hay không", 150, 120, None)
+    assert lh * len(lines) <= 120 and all(f.getlength(ln) <= 150 for ln in lines)
+    assert wrap("one", f, 1) == ["one"]  # a single long word is never dropped
+
+
+def test_render_erases_source_and_draws_translation():
+    strip = bubble_page()
+    b = Bubble(0, [120, 100, 281, 119], "HELLO THERE", [Line([[120, 100], [281, 100], [281, 119], [120, 119]], "HELLO THERE", 0.99)],
+               vi="Xin chào")
+    out = render(strip, [b], None)
+    inside = out[60:280, 80:320]
+    assert (strip[100:119, 120:281] == 0).all()
+    assert out[60:280, 80:320].min() == 0          # some text was drawn
+    bar_was = (strip[100:119, 120:281].mean(-1) < 50).mean()
+    bar_now = (out[100:119, 120:281].mean(-1) < 50).mean()
+    assert bar_was == 1.0 and bar_now < 0.5        # the black bar (source text) is mostly gone
+    assert inside.shape == (220, 240, 3)
+
+
+def test_render_leaves_skipped_bubbles_untouched():
+    strip = bubble_page()
+    b = Bubble(0, [120, 100, 281, 119], "X", [], vi=None, skip="unreadable")
+    assert (render(strip, [b], None) == strip).all()
+
+
+def test_write_html_single_file(tmp_path):
+    pages = [np.full((30, 20, 3), c, np.uint8) for c in (0, 128, 255)]
+    p = write_html(pages, "T <1>", tmp_path / "x.html")
+    h = p.read_text(encoding="utf-8")
+    imgs = re.findall(r'data:image/jpeg;base64,([^"]+)', h)
+    assert len(imgs) == 3 and "<title>T &lt;1&gt;</title>" in h
+    assert Image.open(__import__("io").BytesIO(base64.b64decode(imgs[1]))).size == (20, 30)
+
+
+class FakeOCR:
+    gpu = False
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, tile):
+        self.calls += 1
+        dets = []
+        if tile.shape[1] <= 200:
+            return dets
+        rows = np.where((tile[:, 200].mean(-1) < 20))[0]       # black text bars cross column 200
+        if len(rows):
+            groups = np.split(rows, np.where(np.diff(rows) > 1)[0] + 1)
+            for g in groups:
+                if len(g) >= 10:
+                    dets.append(([[120, g[0]], [281, g[0]], [281, g[-1]], [120, g[-1]]], "HELLO YUN CHE", 0.95))
+        return dets
+
+
+class EchoLLM:
+    def __init__(self):
+        self.prompts = []
+
+    def chat(self, system, user):
+        self.prompts.append(user)
+        n = len(re.findall(r"^\d+\. ", user.split("Dịch:\n", 1)[1], re.M))
+        return json.dumps({str(i + 1): "Chào Vân Triệt" for i in range(n)}), {"prompt_n": 1, "predicted_n": 1}
+
+
+@pytest.fixture
+def chapter_folder(tmp_path):
+    src = tmp_path / "myseries" / "ch1"
+    src.mkdir(parents=True)
+    Image.fromarray(bubble_page()).save(src / "01.png")
+    Image.fromarray(np.full((300, 400, 3), 90, np.uint8)).save(src / "02.png")  # page without text
+    sd = tmp_path / "series" / "myseries"
+    sd.mkdir(parents=True)
+    (sd / "glossary.tsv").write_text("Yun Che\tVân Triệt\tuser\t\n", encoding="utf-8")
+    (sd / "series.toml").write_text('title = "My Series"\n', encoding="utf-8")
+    return src
+
+
+def test_pipeline_end_to_end_with_cache_and_rerender(tmp_path, chapter_folder, monkeypatch):
+    monkeypatch.setattr(runtime, "ensure_font", lambda: tmp_path / "no-font.ttf")
+    s = Settings(work_dir=tmp_path / "work", out_dir=tmp_path / "out", series_dir=tmp_path / "series")
+    src = LocalSource()
+    r = Runner(s, src, "myseries")
+    ocr, llm = FakeOCR(), EchoLLM()
+    r._ocr, r._llm = ocr, llm
+    ch = src.chapter_from_ref(str(chapter_folder))
+    out = r.run([ch])
+    assert out == [tmp_path / "out" / "myseries_chidx1_vi.html"]
+    html = out[0].read_text(encoding="utf-8")
+    assert html.count("data:image/jpeg;base64,") == 2 and "My Series" in html
+    cdir = tmp_path / "work" / "myseries" / "idx1"
+    trans = json.loads((cdir / "trans.json").read_text(encoding="utf-8"))
+    assert [b["vi"] for b in trans] == ["Chào Vân Triệt"]
+    assert "Yun Che = Vân Triệt" in llm.prompts[0]
+    m = json.loads((cdir / "metrics.json").read_text(encoding="utf-8"))
+    assert m["pages"] == 2 and m["bubbles"] == 1 and m["llm"]["calls"] == 1
+
+    # second run: OCR and translation come from cache
+    r2 = Runner(s, src, "myseries")
+    r2._ocr, r2._llm = FakeOCR(), EchoLLM()
+    r2.run([ch])
+    assert r2._ocr.calls == 0 and r2._llm.prompts == []
+
+    # hand-edit translation, re-render without OCR/LLM
+    trans[0]["vi"] = "Đã sửa tay"
+    (cdir / "trans.json").write_text(json.dumps(trans, ensure_ascii=False), encoding="utf-8")
+    assert render_dir(cdir, s) == out[0]
+
+
+def test_chapter_without_text_does_not_start_llm(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, "ensure_font", lambda: tmp_path / "no-font.ttf")
+    src_dir = tmp_path / "s" / "c"
+    src_dir.mkdir(parents=True)
+    Image.fromarray(np.full((200, 100, 3), 90, np.uint8)).save(src_dir / "1.png")
+    s = Settings(work_dir=tmp_path / "w", out_dir=tmp_path / "o", series_dir=tmp_path / "series")
+    src = LocalSource()
+    r = Runner(s, src, "s")
+    r._ocr = FakeOCR()
+    monkeypatch.setattr(Runner, "llm", property(lambda self: pytest.fail("LLM must not start")))
+    assert len(r.run([src.chapter_from_ref(str(src_dir))])) == 1
+
+
+def test_chapter_from_label_roundtrip():
+    for label in ("633", "560.5", "idx3"):
+        assert pipeline.chapter_from_label(label).label == label

@@ -1,0 +1,228 @@
+"""Chapter pipeline with per-stage cache in work/<series>/<chapter>/:
+
+  raw/            page images            (fetch)      skip if raw/.complete exists
+  ocr.json        bubbles, no translation (ocr)       skip if exists
+  trans.json      bubbles + vi            (translate)  skip if exists; hand-edit then `mt render`
+  metrics.json    timings, tokens, counts
+  -> output/<series>_ch<label>_vi.html   (render + export, always re-run: cheap)
+
+--force re-runs ocr/translate. The LLM server starts only if some chapter needs translation and is shared
+by all chapters of the run."""
+from __future__ import annotations
+
+import logging
+import time
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from . import runtime
+from .bubbles import build_bubbles, compile_junk
+from .export import write_html
+from .glossary import load_glossary
+from .models import Bubble, Chapter
+from .render import render
+from .sources import Source
+from .strip import load_pages, split, stitch
+from .translate import translate_bubbles
+from .util import read_json, write_json
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Settings:
+    src_lang: str = "en"
+    work_dir: Path = Path("work")
+    out_dir: Path = Path("output")
+    series_dir: Path = Path("series")
+    glossary_dir: Path = Path("glossaries")  # shared genre glossaries (hints)
+    model: str | None = None         # MODELS key or .gguf path; default depends on GPU
+    llm_url: str | None = None       # use an already running llama-server instead of starting one
+    port: int = 8091
+    parallel: int = 1                # concurrent translation batches (llama-server -np)
+    batch: int = 25
+    require_gpu: bool = True
+    ocr_gpu: bool | None = None      # None = auto
+    force: bool = False
+    win: int = 1600
+    overlap: int = 400
+    jpeg_quality: int = 85
+
+
+@dataclass
+class SeriesConfig:
+    slug: str
+    title: str
+    style: str | None = None
+    junk: list[str] = field(default_factory=list)
+    glossaries: list[str] = field(default_factory=list)  # names of shared hint glossaries
+
+    @classmethod
+    def load(cls, series_dir: Path, slug: str) -> "SeriesConfig":
+        p = Path(series_dir) / slug / "series.toml"
+        d = tomllib.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        return cls(slug=slug, title=d.get("title", slug.replace("-", " ").title()), style=d.get("style"),
+                   junk=list(d.get("junk", [])), glossaries=list(d.get("glossaries", [])))
+
+
+class Runner:
+    def __init__(self, settings: Settings, source: Source, slug: str):
+        self.s = settings
+        self.source = source
+        self.series = SeriesConfig.load(settings.series_dir, slug)
+        self.glossary = load_glossary(Path(settings.series_dir) / slug / "glossary.tsv")
+        n_required = len(self.glossary)
+        for name in self.series.glossaries:
+            path = Path(settings.glossary_dir) / f"{name}.tsv"
+            if not path.exists():
+                log.warning("shared glossary %s not found", path)
+            self.glossary += load_glossary(path, kind="hint")
+        self.junk = compile_junk(self.series.junk)
+        self._ocr = None
+        self._server = None
+        self._llm = None
+        log.info("series %s: %d required terms, %d hints", slug, n_required, len(self.glossary) - n_required)
+
+    # lazily created heavy components -------------------------------------------------
+    @property
+    def ocr(self):
+        if self._ocr is None:
+            from .ocr import RapidOcrEngine
+            self._ocr = RapidOcrEngine(self.s.src_lang, self.s.ocr_gpu)
+        return self._ocr
+
+    @property
+    def llm(self):
+        if self._llm is None:
+            from .llm import LlamaServer, LlmClient
+            url = self.s.llm_url
+            if not url:
+                server, libs = runtime.ensure_llama()
+                model = runtime.ensure_model(self.s.model or runtime.default_model())
+                self._server = LlamaServer(server, model, port=self.s.port, parallel=self.s.parallel,
+                                           ctx=8192 * max(1, self.s.parallel), lib_dirs=libs,
+                                           log_path=runtime.home() / "llama-server.log",
+                                           require_gpu=self.s.require_gpu).start()
+                url = self._server.url
+            self._llm = LlmClient(url)
+        return self._llm
+
+    def close(self) -> None:
+        if self._server:
+            self._server.stop()
+            self._server = None
+
+    # stages ----------------------------------------------------------------------------
+    def chapter_dir(self, ch: Chapter) -> Path:
+        return Path(self.s.work_dir) / self.series.slug / ch.label
+
+    def output_path(self, ch: Chapter) -> Path:
+        return Path(self.s.out_dir) / f"{self.series.slug}_ch{ch.label}_vi.html"
+
+    def fetch(self, ch: Chapter) -> list[Path]:
+        raw = self.chapter_dir(ch) / "raw"
+        done = raw / ".complete"
+        if done.exists():
+            return [raw / n for n in done.read_text(encoding="utf-8").split()]
+        paths = self.source.fetch_pages(ch, raw)
+        done.write_text("\n".join(p.name for p in paths), encoding="utf-8")
+        return paths
+
+    def run_chapter(self, ch: Chapter) -> Path:
+        cdir = self.chapter_dir(ch)
+        cdir.mkdir(parents=True, exist_ok=True)
+        m: dict = {"chapter": ch.label, "url": ch.url}
+        t = time.time()
+        paths = self.fetch(ch)
+        m["fetch_s"] = round(time.time() - t, 1)
+        write_json(cdir / "meta.json", {"series": self.series.slug, "title": self.series.title, "chapter": ch.label,
+                                        "url": ch.url, "src_lang": self.s.src_lang, "pages": [p.name for p in paths]})
+        strip, bounds = stitch(load_pages(paths))
+        m.update(pages=len(paths), strip_height=int(strip.shape[0]))
+
+        ocr_json, trans_json = cdir / "ocr.json", cdir / "trans.json"
+        if self.s.force or not ocr_json.exists():
+            from .ocr import ocr_strip
+            t = time.time()
+            lines = ocr_strip(strip, self.ocr, self.s.win, self.s.overlap)
+            bubbles = build_bubbles(lines, self.s.src_lang, self.junk)
+            m["ocr_s"] = round(time.time() - t, 1)
+            m["ocr_device"] = "cuda" if self.ocr.gpu else "cpu"
+            write_json(ocr_json, [b.to_dict() for b in bubbles])
+            log.info("ch%s: %d pages, %d bubbles, OCR %.0fs", ch.label, len(paths), len(bubbles), m["ocr_s"])
+        bubbles = [Bubble.from_dict(d) for d in read_json(ocr_json)]
+
+        if not bubbles and (self.s.force or not trans_json.exists()):
+            write_json(trans_json, [])  # no text: don't start the LLM for nothing
+        elif self.s.force or not trans_json.exists():
+            stats = translate_bubbles(bubbles, self.llm, self.glossary, self.series.title, self.s.src_lang,
+                                      self.series.style, self.s.batch, parallel=self.s.parallel)
+            m["translate_s"] = stats.seconds
+            m["llm"] = {"calls": stats.calls, "prompt_tokens": stats.prompt_tokens, "gen_tokens": stats.gen_tokens,
+                        "retries": stats.retries, "gen_tps": stats.gen_tps}
+            if self._server:
+                m["llm"]["model_load_s"] = getattr(self._server, "load_s", None)
+            write_json(trans_json, [b.to_dict() for b in bubbles])
+            log.info("ch%s: translated %d bubbles in %.0fs (%d calls)", ch.label, len(bubbles), stats.seconds, stats.calls)
+        m.update(self._render(cdir, strip, bounds, ch))
+        bubbles = [Bubble.from_dict(d) for d in read_json(trans_json)]
+        scores = [ln.score for b in bubbles for ln in b.lines]
+        m.update(bubbles=len(bubbles), skipped=sum(1 for b in bubbles if b.skip),
+                 low_conf=sum(1 for b in bubbles if b.score < 0.85),
+                 ocr_score_mean=round(float(np.mean(scores)), 3) if scores else None)
+        old = read_json(cdir / "metrics.json") if (cdir / "metrics.json").exists() else {}
+        write_json(cdir / "metrics.json", {**old, **m})
+        return self.output_path(ch)
+
+    def _render(self, cdir: Path, strip: np.ndarray, bounds: list[int], ch: Chapter) -> dict:
+        t = time.time()
+        bubbles = [Bubble.from_dict(d) for d in read_json(cdir / "trans.json")]
+        out = render(strip, bubbles, str(runtime.ensure_font()))
+        m = {"render_s": round(time.time() - t, 1)}
+        t = time.time()
+        dest = write_html(split(out, bounds), f"{self.series.title} – Chương {ch.label}", self.output_path(ch),
+                          self.s.jpeg_quality)
+        m.update(export_s=round(time.time() - t, 1), output=str(dest), output_mb=round(dest.stat().st_size / 1e6, 2))
+        log.info("ch%s -> %s (%.1f MB)", ch.label, dest, m["output_mb"])
+        return m
+
+    def run(self, chapters: list[Chapter]) -> list[Path]:
+        done, failed = [], []
+        try:
+            for i, ch in enumerate(chapters, 1):
+                log.info("[%d/%d] chapter %s", i, len(chapters), ch.label)
+                try:
+                    done.append(self.run_chapter(ch))
+                except KeyboardInterrupt:
+                    raise
+                except Exception as e:
+                    log.exception("chapter %s failed: %s", ch.label, e)
+                    failed.append(ch.label)
+        finally:
+            self.close()
+        if failed:
+            log.warning("failed chapters: %s (re-run to retry; finished stages are cached)", ", ".join(failed))
+        return done
+
+
+def render_dir(cdir: Path, settings: Settings) -> Path:
+    """Re-render a chapter from its work dir (after editing trans.json)."""
+    from .sources.local import LocalSource
+    cdir = Path(cdir)
+    meta = read_json(cdir / "meta.json")
+    runner = Runner(settings, LocalSource(), meta["series"])
+    ch = chapter_from_label(meta["chapter"], meta["url"])
+    strip, bounds = stitch(load_pages([cdir / "raw" / n for n in meta["pages"]]))
+    m = runner._render(cdir, strip, bounds, ch)
+    write_json(cdir / "metrics.json", {**(read_json(cdir / "metrics.json") if (cdir / "metrics.json").exists() else {}), **m})
+    return Path(m["output"])
+
+
+def chapter_from_label(label: str, url: str = "") -> Chapter:
+    """Inverse of Chapter.label ('633', '560.5', 'idx3')."""
+    if label.startswith("idx"):
+        return Chapter(index=int(label[3:]), number=None, title=label, url=url)
+    return Chapter(index=0, number=float(label), title=label, url=url)
