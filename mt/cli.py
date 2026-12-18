@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import runtime
-from .pipeline import Runner, Settings, render_dir
+from .pipeline import Runner, Settings, render_dir, resolve_slug
 from .sources import get_source
 from .util import select_chapters
 
@@ -26,13 +26,16 @@ def _chapters(source, ref: str, spec: str | None):
     return [ch]
 
 
-def _settings(a) -> Settings:
-    return Settings(src_lang=a.src, work_dir=Path(a.work), out_dir=Path(a.out), series_dir=Path(a.series_dir),
+def _settings(a, source) -> Settings:
+    return Settings(src_lang=a.src or (source.lang if source else "en"), work_dir=Path(a.work), out_dir=Path(a.out), series_dir=Path(a.series_dir),
                     glossary_dir=Path(a.glossary_dir), model=a.model, llm_url=a.llm_url, port=a.port, parallel=a.parallel, batch=a.batch,
                     require_gpu=not a.cpu, force=getattr(a, "force", False))
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # Chinese titles: Windows consoles default to cp1252
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(prog="mt", description="Translate manhua chapters to Vietnamese with local models.")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -42,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     common.add_argument("--series-dir", default="series", help="glossary/config dir (default: series)")
     common.add_argument("--glossary-dir", default="glossaries", help="shared genre glossaries (default: glossaries)")
     common.add_argument("--series", help="override the series slug (folder name under --series-dir)")
-    common.add_argument("--src", default="en", choices=["en", "zh"], help="source language (default: en)")
+    common.add_argument("--src", choices=["en", "zh"], help="source language (default: from the site: guazimanhua=zh, mgeko=en)")
     common.add_argument("--model", help=f"{'/'.join(runtime.MODELS)} or a .gguf path (default: 14b with NVIDIA, else 8b)")
     common.add_argument("--llm-url", help="use a running llama-server, e.g. http://127.0.0.1:8091")
     common.add_argument("--port", type=int, default=8091, help="llama-server port (8080 is taken on Colab)")
@@ -75,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"llama-server: {server}\nmodel: {model}\nfont: {font}")
         return 0
     if a.cmd == "render":
-        print(render_dir(Path(a.chapter_dir), _settings(a)))
+        print(render_dir(Path(a.chapter_dir), _settings(a, None)))
         return 0
 
     source = get_source(a.ref)
@@ -83,8 +86,8 @@ def main(argv: list[str] | None = None) -> int:
         for c in source.list_chapters(a.ref):
             print(f"{c.label:>8}  {c.title}  {c.url}")
         return 0
-    slug = a.series or source.series_slug(a.ref)
-    runner = Runner(_settings(a), source, slug)
+    slug = a.series or resolve_slug(Path(a.series_dir), source.series_slug(a.ref))
+    runner = Runner(_settings(a, source), source, slug)
     chapters = _chapters(source, a.ref, a.chap)
     if a.cmd == "fetch":
         for ch in chapters:

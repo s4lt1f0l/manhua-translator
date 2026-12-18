@@ -9,6 +9,7 @@ from ..models import Chapter
 
 class Source(ABC):
     name: str = "base"
+    lang: str = "en"  # language of the text in the pages: en | zh
 
     @staticmethod
     def match(ref: str) -> bool:

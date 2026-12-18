@@ -1,7 +1,14 @@
 # Per-series settings used in the translation prompt and the credit filter.
 title = "Against the Gods (逆天邪神 – Nghịch Thiên Tà Thần)"
 style = "cổ trang tu tiên: xưng hô ta/ngươi, hắn, lão phu, bổn vương... theo ngữ cảnh và vai vế"
+# site-specific slugs that map to this folder (Chinese raw source: guazimanhua)
+aliases = ["guazimanhua-28874"]
 # shared hint glossaries from glossaries/<name>.tsv (terms of address etc.)
 glossaries = ["xianxia-address"]
 # extra regexes (case-insensitive) for scanlator credits / watermarks seen on this series
-junk = ["cypher", "cyfuer", "quma", "palestine", "balfour"]
+junk = ["cypher", "cyfuer", "quma", "palestine", "balfour",
+  # Chinese raw: publisher watermark 漫客栈 (OCR reads it as 漫客拌/样/祥/排, 得客祥, i漫客…) — whole bubble only,
+  # because 客栈 (inn) can appear in dialogue
+  '^\W*i?[漫得遇]客[栈拌样祥排]\W*$', "瓜子漫画",
+  # opening credits page
+  "版权所有", "纵横(文学|中文网)", "改编原作", "责编", "监制"]

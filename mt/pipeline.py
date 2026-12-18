@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import time
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -69,6 +69,16 @@ class SeriesConfig:
                    junk=list(d.get("junk", [])), glossaries=list(d.get("glossaries", [])))
 
 
+def resolve_slug(series_dir: Path, slug: str) -> str:
+    """Map a site-specific slug (e.g. guazimanhua-28874) to the series folder listing it in `aliases`."""
+    if (Path(series_dir) / slug).is_dir():
+        return slug
+    for toml in sorted(Path(series_dir).glob("*/series.toml")):
+        if slug in tomllib.loads(toml.read_text(encoding="utf-8")).get("aliases", []):
+            return toml.parent.name
+    return slug
+
+
 class Runner:
     def __init__(self, settings: Settings, source: Source, slug: str):
         self.s = settings
@@ -117,11 +127,13 @@ class Runner:
             self._server = None
 
     # stages ----------------------------------------------------------------------------
+    # Chinese raws are the primary source: plain names. English scanlations get a "-en" cache dir and "_en-vi" file.
     def chapter_dir(self, ch: Chapter) -> Path:
-        return Path(self.s.work_dir) / self.series.slug / ch.label
+        return Path(self.s.work_dir) / self.series.slug / (ch.label if self.s.src_lang == "zh" else f"{ch.label}-en")
 
     def output_path(self, ch: Chapter) -> Path:
-        return Path(self.s.out_dir) / f"{self.series.slug}_ch{ch.label}_vi.html"
+        tag = "vi" if self.s.src_lang == "zh" else "en-vi"
+        return Path(self.s.out_dir) / f"{self.series.slug}_ch{ch.label}_{tag}.html"
 
     def fetch(self, ch: Chapter) -> list[Path]:
         raw = self.chapter_dir(ch) / "raw"
@@ -214,6 +226,7 @@ def render_dir(cdir: Path, settings: Settings) -> Path:
     from .sources.local import LocalSource
     cdir = Path(cdir)
     meta = read_json(cdir / "meta.json")
+    settings = replace(settings, src_lang=meta.get("src_lang", settings.src_lang))
     runner = Runner(settings, LocalSource(), meta["series"])
     ch = chapter_from_label(meta["chapter"], meta["url"])
     strip, bounds = stitch(load_pages([cdir / "raw" / n for n in meta["pages"]]))

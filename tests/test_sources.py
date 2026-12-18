@@ -88,3 +88,58 @@ def test_local_cbz(tmp_path):
     s = LocalSource()
     pages = s.fetch_pages(s.chapter_from_ref(str(cbz)), tmp_path / "raw")
     assert [int(np.array(Image.open(p))[0, 0, 0]) for p in pages] == [1, 2]
+
+
+# --- guazimanhua (Chinese raws) -------------------------------------------------------
+
+from mt.pipeline import resolve_slug
+from mt.sources import GuaziSource
+from mt.sources import guazi
+
+
+class FakeHttp:
+    def __init__(self, pages: dict[str, str]):
+        self.pages = pages
+
+    def get(self, url, headers=None):
+        class R:
+            text = self.pages[url]
+        return R()
+
+
+def test_guazi_number_from_title():
+    assert guazi.number_from_title("第634话 千叶影儿登场") == 634.0
+    assert guazi.number_from_title("第792話 一人死換萬人安？！(1/2)") == 792.0
+    assert guazi.number_from_title("第792話 一人死換萬人安？！(2/2)") == 792.1
+    assert guazi.number_from_title("重要通知") is None
+    assert guazi.number_from_title("从第一章开始阅读") is None
+
+
+def test_guazi_chapter_list_drops_notices_and_duplicates():
+    chs = guazi.parse_chapter_list((FIX / "guazi_comic.html").read_text(encoding="utf-8"))
+    assert [c.label for c in chs] == ["1", "2", "633", "634", "791", "792"]
+    assert [c.index for c in chs] == [1, 2, 3, 4, 5, 6]
+    assert chs[3].url == "https://www.guazimanhua.com/chapter.php?id=2356753" and chs[3].title == "第634话 千叶影儿登场"
+
+
+def test_guazi_page_images_dedupes_mirror_folders_in_reading_order():
+    urls = guazi.parse_page_images((FIX / "guazi_chapter.html").read_text(encoding="utf-8"))
+    assert [u.rsplit("/", 2)[-2:] for u in urls] == [["260522", "ch634_0.jpg"], ["260522", "ch634_1.jpg"],
+                                                    ["260522", "ch634_46.jpg"]]  # cover image ignored
+
+
+def test_guazi_source_refs_and_series_alias(tmp_path):
+    chap_url = "https://www.guazimanhua.com/chapter.php?id=2356753"
+    src = get_source(chap_url)
+    assert isinstance(src, GuaziSource) and src.lang == "zh"
+    src.http = FakeHttp({chap_url: (FIX / "guazi_chapter.html").read_text(encoding="utf-8")})
+    ch = src.chapter_from_ref(chap_url)
+    assert ch.label == "634" and ch.title == "第634话 千叶影儿登场"
+    assert src.series_slug(chap_url) == "guazimanhua-28874"  # found via the series link on the chapter page
+    assert src.series_slug("https://www.guazimanhua.com/comic.php?id=28874") == "guazimanhua-28874"
+    assert src.chapter_from_ref("https://www.guazimanhua.com/comic.php?id=28874") is None
+    (tmp_path / "against-the-gods").mkdir()
+    (tmp_path / "against-the-gods" / "series.toml").write_text('aliases = ["guazimanhua-28874"]\n', encoding="utf-8")
+    assert resolve_slug(tmp_path, "guazimanhua-28874") == "against-the-gods"
+    assert resolve_slug(tmp_path, "against-the-gods") == "against-the-gods"
+    assert resolve_slug(tmp_path, "unknown-1") == "unknown-1"

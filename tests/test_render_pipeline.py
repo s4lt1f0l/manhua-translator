@@ -121,10 +121,10 @@ def test_pipeline_end_to_end_with_cache_and_rerender(tmp_path, chapter_folder, m
     r._ocr, r._llm = ocr, llm
     ch = src.chapter_from_ref(str(chapter_folder))
     out = r.run([ch])
-    assert out == [tmp_path / "out" / "myseries_chidx1_vi.html"]
+    assert out == [tmp_path / "out" / "myseries_chidx1_en-vi.html"]
     html = out[0].read_text(encoding="utf-8")
     assert html.count("data:image/webp;base64,") == 2 and "My Series" in html
-    cdir = tmp_path / "work" / "myseries" / "idx1"
+    cdir = tmp_path / "work" / "myseries" / "idx1-en"
     trans = json.loads((cdir / "trans.json").read_text(encoding="utf-8"))
     assert [b["vi"] for b in trans] == ["Chào Vân Triệt"]
     assert "Yun Che = Vân Triệt" in llm.prompts[0]

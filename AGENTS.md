@@ -9,40 +9,88 @@ A personal tool that translates manhua (Chinese comics) into **Vietnamese**, for
 - Output: **one file per chapter**.
 - Every model is self-hosted, either on the user's laptop or on Google Colab. **No external translation/OCR APIs, ever** — not even as a fallback.
 
-## Status (2026-12-18)
+## Status (2026-12-19)
 
 | Item | Status | Where |
 |---|---|---|
 | Design | Approved | `docs/superpowers/specs/2026-12-18-manhua-translator-design.md` |
 | Implementation plan | Not written yet | — |
 | Throwaway spike, approach B (everything on Colab T4) | Done | notebook `notebooks/spike_colab_B.ipynb`; results `docs/findings/2026-12-18-spike-colab-B.md` |
-| Product code | Pipeline written: package `mt` + CLI; 31 offline tests pass | Laptop: CPU OCR of ch633 takes 120 s. A full run on Colab is still pending |
+| Product code | Pipeline `mt` + CLI; 36 offline tests pass | Colab T4: ~2.5 min/chapter (EN ch633). Laptop CPU OCR: ~70 s/chapter |
 
 - **Chosen approach:** C — one codebase that runs on both the laptop and Colab. The spike tested B only.
-- **Open question:** the real source is an **English scanlation** (mgeko.cc), not Chinese raw. The design only covers Chinese.
-  - Confirm with the user before planning the OCR and glossary stages.
+- **Source (decided 2026-12-19): Chinese raw from guazimanhua.com** (`mt/sources/guazi.py`, `--src` auto = zh).
+  - Its chapter numbers match mgeko's (raw 634 「千叶影儿登场」 = EN 634).
+  - The English scanlation (mgeko) mistranslates names and terms, e.g. 古伯 → "Uncle Joe" and 九玄玲珑体 → "Ninth Perfect Profound Bridge". Use it only as a fallback.
+  - Raw pages carry the publisher watermark 漫客栈. OCR misreads it (漫客拌/样/祥…), so `series.toml` junk drops it as a whole-bubble regex.
+  - Chapter 1 opens with a credits page; junk patterns drop that too.
+  - Cache dirs: `work/<series>/<label>` for zh, `<label>-en` for en. Output files: `<slug>_ch<label>_vi.html` for zh, `_en-vi.html` for en.
+
+## Pipeline
+
+One `mt translate` run, per chapter. The same code runs on the laptop and on Colab; only the devices differ.
+
+```mermaid
+flowchart TD
+    IN["Input<br/>series URL + --chap 634-640 · chapter URL · folder · .cbz"]
+    SRC["1 · Source adapter — mt/sources/<br/>guazi = zh raw (primary) · mgeko = en (fallback) · local<br/>list chapters · map site slug to series/ via series.toml aliases"]
+    FETCH["2 · Fetch — public page images only<br/>dedupe mirror copies · verify with PIL"]
+    STRIP["3 · Stitch — strip.py<br/>all pages into one vertical strip; page bounds kept"]
+    OCR["4 · OCR — ocr.py<br/>RapidOCR on 1600 px windows, 400 px overlap<br/>LangRec CH or EN · CUDA if onnxruntime-gpu works, else CPU"]
+    BUB["5 · Bubbles — bubbles.py<br/>drop lines with score below 0.6 · group lines into bubbles<br/>drop junk: 漫客栈 watermark, credits, scanlator links"]
+    GLO["6 · Glossary — glossary.py<br/>series/&lt;slug&gt;/glossary.tsv = required · glossaries/*.tsv = hints<br/>only terms found in the batch; longest match first"]
+    TR["7 · Translate — translate.py + llm.py<br/>llama-server on localhost · Qwen3-14B Q4_K_M<br/>batches of 25 bubbles + 20 lines of context · JSON reply<br/>low-score bubbles flagged; model answers empty → skip, original kept"]
+    REN["8 · Render — render.py<br/>flat background: fill with its colour · else OpenCV inpaint<br/>typeset Vietnamese in Patrick Hand, wrap + shrink to fit"]
+    EXP["9 · Export — export.py<br/>split back at page bounds · WebP q80, JPEG if a page is over 16383 px<br/>base64 into one self-contained HTML + reader JS"]
+    OUT["output/&lt;slug&gt;_ch&lt;label&gt;_vi.html<br/>(_en-vi.html when the source is English)"]
+
+    RAW[("raw/ + .complete")]
+    OJ[("ocr.json")]
+    TJ[("trans.json")]
+    MJ[("metrics.json")]
+    EDIT["hand-edit trans.json"]
+
+    IN --> SRC --> FETCH --> STRIP --> OCR --> BUB --> GLO --> TR --> REN --> EXP --> OUT
+    FETCH -.-> RAW
+    BUB -.-> OJ
+    TR -.-> TJ
+    EXP -.-> MJ
+    EDIT -. "mt render work/&lt;series&gt;/&lt;chapter&gt;" .-> REN
+```
+
+Each cached file lets a stage be skipped on a re-run: a Colab disconnect resumes where it stopped, and a failed chapter is logged and skipped while the rest continue. `--force` redoes OCR and translation (downloaded pages stay).
+
+| Stage | Module | Cache in `work/<series>/<label>[-en]/` | Measured (ch633, Colab T4) | Laptop CPU |
+|---|---|---|---|---|
+| 1–2 Fetch | `sources/*.py` | `raw/`, `raw/.complete`, `meta.json` | 27.6 s | ~27 s |
+| 3–5 Stitch + OCR + bubbles | `strip.py`, `ocr.py`, `bubbles.py` | `ocr.json` | 29.8 s | 70–120 s |
+| 6–7 Glossary + translate | `glossary.py`, `translate.py`, `llm.py` | `trans.json` | 84 s (~19 tok/s), +50 s model load once per session | not measured (Vulkan) |
+| 8–9 Render + export | `render.py`, `export.py` | `metrics.json` | ~4.5 s + ~9 s WebP encode | similar |
+
+Total on Colab T4 is about 2.5 min per chapter once the model is loaded, so about 4–4.5 GPU-hours per 100 chapters.
 
 ## Layout
 
 ```
 mt/                       the pipeline package
-  sources/                site adapters: mgeko, local folder/.cbz (add a file per new site)
+  sources/                site adapters: guazi (zh raw, primary), mgeko (en), local folder/.cbz; one file per site
   strip.py ocr.py         stitch pages into a vertical strip; windowed RapidOCR (GPU if onnxruntime-gpu works)
   bubbles.py              filter lines, group them into bubbles, drop credits/watermarks
   glossary.py             required (series) and hint (genre) terms; whole-word matching, longest match first
   llm.py translate.py     llama-server lifecycle; batched JSON translation with glossary + context
   render.py export.py     erase/typeset; one self-contained HTML per chapter
   pipeline.py cli.py      cached stages in work/<series>/<chapter>/; `mt` command
-tests/                    offline tests (fake OCR/LLM; fixtures = trimmed real mgeko HTML)
-series/<slug>/            glossary.tsv (required terms), series.toml (title, style, junk regexes, shared glossaries)
+tests/                    offline tests (fake OCR/LLM; fixtures = trimmed real mgeko / guazimanhua HTML)
+series/<slug>/            glossary.tsv (required terms, EN + 中文 rows), series.toml (title, style, aliases, junk regexes, shared glossaries)
 glossaries/<name>.tsv     shared hint glossaries (xianxia-address.tsv)
 notebooks/                colab_pipeline.ipynb (run the package), spike_colab_B.ipynb (historical spike)
 docs/superpowers/specs/   design docs (Vietnamese)
 docs/findings/            spike/benchmark results (Vietnamese)
+TODO.md                   backlog (Vietnamese); update when tasks start/finish
 docs/design-rules/        binding rules per component (Vietnamese); read before changing that component
                           output-html.md -> mt/export.py
 dist/manhua-translator.zip  package zip for Colab upload (rebuild after code changes)
-output/                   translated chapters, 1 file each (e.g. against-the-gods_ch633_vi.html)
+output/                   translated chapters, 1 file each (e.g. against-the-gods_ch634_vi.html)
 ```
 
 ## Commands
@@ -51,7 +99,7 @@ output/                   translated chapters, 1 file each (e.g. against-the-god
 .venv/Scripts/python -m pytest -q                       # offline tests
 mt list <series-or-chapter-url>
 mt translate <chapter-url | folder | .cbz>              # one chapter
-mt translate <series-url> --chap 634-640 [--parallel 2]
+mt translate <series-url> --chap 634-640 [--parallel 2]   # e.g. https://www.guazimanhua.com/comic.php?id=28874
 mt render work/<series>/<chapter>                       # after hand-editing trans.json
 mt setup                                                # download llama.cpp + model + font into $MT_HOME
 ```
@@ -90,7 +138,7 @@ To rebuild the Colab zip, include `pyproject.toml`, `mt/**/*.py`, `series/**`, a
 - **If the MCP reconnects, the notebook UI may look empty** while the kernel and `/content` survive. Probe the kernel variables before re-running anything.
 - **To get files back to the laptop**, use `google.colab.files.download(path)`. Files land in the user's `Downloads` folder.
 
-**Single-file output:** JPEG max height is 65,535 px, and a chapter strip is about 106k px. Use a self-contained HTML (pages as base64 `<img>`), or PDF/CBZ.
+**Single-file output:** JPEG max height is 65,535 px (WebP 16,383 px), and a chapter strip is 70k–106k px, so pages stay separate inside one self-contained HTML. Rules: `docs/design-rules/output-html.md`.
 
 ## Working conventions
 
