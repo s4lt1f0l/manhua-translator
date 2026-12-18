@@ -94,4 +94,4 @@ To rebuild the Colab zip, include `pyproject.toml`, `mt/**/*.py`, `series/**`, a
 
 - **The user writes Vietnamese.** Reply in Vietnamese. User-facing docs are in Vietnamese; code, comments and identifiers are in English.
 - **Put throwaway work in the session scratchpad, not in the repo.** Only durable artifacts belong in the repo: notebooks, findings, glossaries, outputs.
-- **The repo is not a git repository yet.** Ask before running `git init` or committing.
+- **Git remote:** github.com/s4lt1f0l/manhua-translator (PUBLIC). `work/`, `output/`, `dist/` are gitignored: never commit comic images or translations. Commit/push only when asked.
