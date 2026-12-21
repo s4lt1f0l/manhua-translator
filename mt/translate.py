@@ -118,6 +118,8 @@ def translate_bubbles(bubbles: list[Bubble], llm: Chat, terms: list[Term], title
         items = [b.src for b in bs]
         out = translate_batch(llm, system, items, [b.score < doubt_score for b in bs], relevant(terms, items), context, stats)
         for b, v in zip(bs, out):
+            if not v.strip() and b.score >= doubt_score:  # clean OCR but no answer: ask once more, alone
+                v = translate_batch(llm, system, [b.src], [False], relevant(terms, [b.src]), context, stats, retries=0)[0]
             b.vi = v.strip() or None
             b.skip = None if b.vi else "unreadable"
 

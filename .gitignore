@@ -7,6 +7,10 @@ dist/
 *.part
 *.tmp
 
+# lettering fonts: personal-use licences, do not redistribute
+fonts/
+*teddybear*.zip
+
 # editor
 .vscode/
 

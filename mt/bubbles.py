@@ -87,6 +87,12 @@ def build_bubbles(lines: list[Line], lang: str, junk: re.Pattern | None = None, 
         src = join_text([ln.text for ln in g], lang)
         if junk.search(src) or junk.search(src.replace(" ", "")) or not _meaningful(src, lang):
             continue
+        # a watermark printed right next to a bubble gets grouped with it: drop that line, keep the dialogue
+        kept = [ln for ln in g if not junk.search(ln.text)]
+        if len(kept) < len(g):
+            g, src = kept, join_text([ln.text for ln in kept], lang)
+            if not _meaningful(src, lang):
+                continue
         bb = [int(min(ln.bb[0] for ln in g)), int(min(ln.bb[1] for ln in g)),
               int(max(ln.bb[2] for ln in g)), int(max(ln.bb[3] for ln in g))]
         bubbles.append(Bubble(id=0, bb=bb, src=src, lines=g))

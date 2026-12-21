@@ -72,6 +72,12 @@ def test_build_bubbles_filters_credits_watermarks_and_noise():
     assert bs[0].id == 0 and bs[0].bb == [10, 400, 200, 444]
 
 
+def test_build_bubbles_drops_watermark_line_grouped_with_dialogue():
+    lines = [L(10, 10, 130, 40, "漫客胖"), L(10, 50, 300, 80, "劳烦瑾月姑娘"), L(10, 84, 300, 114, "转交神后")]
+    bs = build_bubbles(lines, "zh", compile_junk([r"^\W*漫客[栈胖]\W*$"]))
+    assert [(b.src, b.bb) for b in bs] == [("劳烦瑾月姑娘转交神后", [10, 50, 300, 114])]
+
+
 def test_glossary_load_and_relevant(tmp_path):
     p = tmp_path / "g.tsv"
     p.write_text("# comment\nsource_term\tvi\torigin\tnote\nEternal Heaven God Emperor\tTrụ Thiên Thần Đế\tauto\t\n"

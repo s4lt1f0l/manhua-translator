@@ -121,3 +121,13 @@ def ensure_model(name: str) -> Path:
 
 def ensure_font() -> Path:
     return download(FONT_URL, home() / "fonts" / "PatrickHand-Regular.ttf")
+
+
+def resolve_font(name: str | None) -> Path:
+    """A font path, or a file name in ./fonts or $MT_HOME/fonts; the default font when unset or not found."""
+    if name:
+        for p in (Path(name), Path("fonts") / name, home() / "fonts" / name):
+            if p.is_file():
+                return p
+        log.warning("font %s not found in ./fonts or %s; using the default font", name, home() / "fonts")
+    return ensure_font()

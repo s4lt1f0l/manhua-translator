@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest"]
+npu = ["openvino"]  # OCR on an Intel NPU / iGPU
 
 [project.scripts]
 mt = "mt.cli:main"

@@ -13,6 +13,16 @@ import requests
 
 log = logging.getLogger(__name__)
 
+# Reply format: {"<n>": "<text>", ...}. Plain JSON mode lets Qwen leak Chinese words into Vietnamese sentences
+# (about 3 bubbles per chapter), so the grammar forbids CJK characters, fullwidth forms and \\u escapes.
+REPLY_GRAMMAR = r"""
+root ::= "{" ws pair ("," ws pair)* ws "}"
+pair ::= "\"" [0-9]+ "\"" ":" ws str
+str  ::= "\"" char* "\""
+char ::= [^"\\\x00-\x1F\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF] | "\\" ["\\/n]
+ws   ::= [ \n]{0,4}
+"""
+
 
 def port_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -119,7 +129,7 @@ class LlmClient:
         r = requests.post(self.url + "/v1/chat/completions", timeout=self.timeout, json={
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "temperature": self.temperature, "max_tokens": self.max_tokens,
-            "response_format": {"type": "json_object"},
+            "grammar": REPLY_GRAMMAR,
             "chat_template_kwargs": {"enable_thinking": False},  # Qwen3: no <think> block
         })
         r.raise_for_status()

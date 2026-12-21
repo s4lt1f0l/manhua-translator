@@ -42,6 +42,9 @@ Trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong. Mục mới t
 
 - [ ] Chạy ch633–634 **từ raw** (guazimanhua) trên Colab bằng Qwen3-14B, so với bản Claude dịch tay `work/against-the-gods/634/reference_vi.json`. Cần upload `dist/manhua-translator.zip` mới.
 - [x] Nguồn raw tiếng Trung: guazimanhua (adapter `mt/sources/guazi.py`), số chương khớp với mgeko.
+- [x] OCR trên NPU của laptop (OpenVINO, `--ocr-device`): khoảng 13 giây/chương, so với khoảng 100 giây bằng onnxruntime CPU.
+- [x] Chữ Hán lọt vào bản dịch: grammar cấm ký tự CJK trong câu trả lời của model (`REPLY_GRAMMAR`).
+- [ ] Thêm lệnh gộp nhiều chương thành một file HTML (`mt merge`): hiện gộp bằng script tạm.
 - [ ] Giảm số bóng thoại bị bỏ qua vì OCR kém: hiện 12/70, tức 17%, đều là chữ nằm trên nền tranh hoặc chữ cách điệu.
   - Thử OCR lại vùng bóng đó: phóng to, đảo màu, hoặc dùng model rec khác.
 - [ ] Chạy trọn một chương trên laptop (Vulkan + Qwen3-8B) để đo thời gian thật.
@@ -50,5 +53,7 @@ Trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong. Mục mới t
 
 ## Output (xem `docs/design-rules/output-html.md`)
 
+- [x] Chọn font chữ theo từng bộ truyện: `font` trong `series.toml` hoặc `--font`; file font để trong `fonts/` (gitignored).
+- [ ] Câu dài nằm trên nền không phẳng bị thu nhỏ (22 px, ví dụ ch677, ch679) dù bóng thoại còn chỗ trống phía trên và dưới.
 - [ ] Thử file HTML trên trình duyệt thật, cả điện thoại lẫn máy tính: nhớ vị trí đọc, thanh tiến độ, nút ▲.
 - [ ] (Tùy chọn, chỉ làm nếu cần) `--format cbz|pdf`. Nếu làm thì cắt trang ở chỗ có hàng nền trắng để không cắt ngang bóng thoại.

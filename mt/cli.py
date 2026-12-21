@@ -29,7 +29,7 @@ def _chapters(source, ref: str, spec: str | None):
 def _settings(a, source) -> Settings:
     return Settings(src_lang=a.src or (source.lang if source else "en"), work_dir=Path(a.work), out_dir=Path(a.out), series_dir=Path(a.series_dir),
                     glossary_dir=Path(a.glossary_dir), model=a.model, llm_url=a.llm_url, port=a.port, parallel=a.parallel, batch=a.batch,
-                    require_gpu=not a.cpu, force=getattr(a, "force", False))
+                    require_gpu=not a.cpu, ocr_device=a.ocr_device, font=a.font, force=getattr(a, "force", False))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -52,6 +52,9 @@ def main(argv: list[str] | None = None) -> int:
     common.add_argument("--parallel", type=int, default=1, help="concurrent translation batches (default: 1)")
     common.add_argument("--batch", type=int, default=25, help="bubbles per LLM call (default: 25)")
     common.add_argument("--cpu", action="store_true", help="allow llama.cpp to run without a GPU")
+    common.add_argument("--ocr-device", choices=["auto", "cuda", "npu", "igpu", "cpu"], default="auto",
+                        help="where OCR runs (default: auto = cuda, npu, igpu, cpu; npu/igpu need `pip install openvino`)")
+    common.add_argument("--font", help="lettering font: .ttf path or file name in fonts/ (default: series.toml, else Patrick Hand)")
     common.add_argument("-v", "--verbose", action="store_true")
 
     s = sub.add_parser("list", parents=[common], help="list chapters of a series")

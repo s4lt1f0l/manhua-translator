@@ -54,6 +54,23 @@ def _font(path: str | None, size: int):
     return ImageFont.load_default(size)
 
 
+# Comic fonts often lack typographic punctuation; used only for characters the font does not have.
+SUBSTITUTES = {"·": " - ", "–": "-", "—": "-", "…": "...", "“": '"', "”": '"', "‘": "'", "’": "'", "~": "-"}
+
+
+@lru_cache(maxsize=4096)
+def _has_glyph(path: str, ch: str) -> bool:
+    f = _font(path, 40)
+    return bytes(f.getmask(ch)) != bytes(f.getmask("\uffff"))  # U+FFFF always draws the missing-glyph box
+
+
+def fit_charset(text: str, font_path: str | None) -> str:
+    """Replace punctuation missing from the font so no empty boxes are drawn."""
+    if not font_path or not Path(font_path).exists():
+        return text
+    return "".join(SUBSTITUTES.get(c, c) if not c.isspace() and not _has_glyph(font_path, c) else c for c in text)
+
+
 def wrap(text: str, font, width: float) -> list[str]:
     lines, cur = [], ""
     for word in text.split():
@@ -106,7 +123,7 @@ def render(strip: np.ndarray, bubbles: list[Bubble], font_path: str | None) -> n
     for b, (box, color) in zip(todo, boxes):
         x0, y0, x1, y1 = box
         w, h = max(x1 - x0, 20), max(y1 - y0, 12)
-        f, lines, lh = fit(b.vi, w, h, font_path)
+        f, lines, lh = fit(fit_charset(b.vi, font_path), w, h, font_path)
         if color is not None:
             fill, stroke, sfill = ((0, 0, 0) if color.mean() > 128 else (255, 255, 255)), 0, None
         else:

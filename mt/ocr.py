@@ -1,4 +1,4 @@
-"""OCR over the stitched strip (RapidOCR / PP-OCR, ONNX). GPU when onnxruntime-gpu is usable, else CPU."""
+"""OCR over the stitched strip (RapidOCR / PP-OCR, ONNX). Device order: CUDA, Intel NPU, Intel iGPU, CPU."""
 from __future__ import annotations
 
 import logging
@@ -40,7 +40,7 @@ def _cuda_ready() -> bool:
 class RapidOcrEngine:
     """Callable recognizer: RGB tile -> detections."""
 
-    def __init__(self, lang: str = "en", gpu: bool | None = None):
+    def __init__(self, lang: str = "en", device: str = "auto"):
         from rapidocr import RapidOCR
         params: dict = {}
         try:
@@ -48,19 +48,36 @@ class RapidOcrEngine:
             params["Rec.lang_type"] = LangRec.EN if lang == "en" else LangRec.CH
         except Exception as e:  # pragma: no cover
             log.warning("rapidocr LangRec unavailable (%s); using default recognizer", e)
-        self.gpu = _cuda_ready() if gpu is None else (gpu and _cuda_ready())
-        if self.gpu:
+        self.device = "cuda" if device in ("auto", "cuda") and _cuda_ready() else "cpu"
+        if device == "cuda" and self.device != "cuda":
+            log.warning("CUDA is not usable for OCR; falling back to CPU")
+        if self.device == "cuda":
             params.update({"EngineConfig.onnxruntime.use_cuda": True})
         try:
             self.engine = RapidOCR(params=params)
         except Exception as e:
-            if not self.gpu:
+            if self.device != "cuda":
                 raise
             log.warning("RapidOCR on GPU failed (%s); falling back to CPU", e)
             params.pop("EngineConfig.onnxruntime.use_cuda", None)
-            self.gpu = False
+            self.device = "cpu"
             self.engine = RapidOCR(params=params)
-        log.info("OCR: rapidocr lang=%s device=%s", lang, "cuda" if self.gpu else "cpu")
+        if self.device == "cpu" and device != "cpu":
+            self._use_openvino(device)
+        log.info("OCR: rapidocr lang=%s device=%s", lang, self.device)
+
+    def _use_openvino(self, device: str) -> None:
+        from . import ocr_openvino, runtime
+        found = ocr_openvino.available()
+        if device in ocr_openvino.DEVICES and device not in found:
+            log.warning("OCR device %s not found (needs `pip install openvino` and the Intel driver); using CPU", device)
+        for name in found if device == "auto" else [d for d in found if d == device]:
+            try:
+                ocr_openvino.attach(self.engine, name, runtime.home() / "ov_cache")
+                self.device = name
+                return
+            except Exception as e:
+                log.warning("OCR on %s failed (%s)", name, e)
 
     def __call__(self, tile_rgb: np.ndarray) -> list[Detection]:
         r = self.engine(np.ascontiguousarray(tile_rgb[:, :, ::-1]))  # rapidocr expects BGR

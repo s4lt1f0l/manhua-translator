@@ -16,7 +16,7 @@ A personal tool that translates manhua (Chinese comics) into **Vietnamese**, for
 | Design | Approved | `docs/superpowers/specs/2026-12-18-manhua-translator-design.md` |
 | Implementation plan | Not written yet | — |
 | Throwaway spike, approach B (everything on Colab T4) | Done | notebook `notebooks/spike_colab_B.ipynb`; results `docs/findings/2026-12-18-spike-colab-B.md` |
-| Product code | Pipeline `mt` + CLI; 36 offline tests pass | Colab T4: ~2.5 min/chapter (EN ch633). Laptop CPU OCR: ~70 s/chapter |
+| Product code | Pipeline `mt` + CLI; 44 offline tests pass | Colab T4: ~2.5 min/chapter. Laptop OCR: ~13 s/chapter on the NPU, ~100 s with onnxruntime CPU (zh ch686) |
 
 - **Chosen approach:** C — one codebase that runs on both the laptop and Colab. The spike tested B only.
 - **Source (decided 2026-12-19): Chinese raw from guazimanhua.com** (`mt/sources/guazi.py`, `--src` auto = zh).
@@ -36,11 +36,11 @@ flowchart TD
     SRC["1 · Source adapter — mt/sources/<br/>guazi = zh raw (primary) · mgeko = en (fallback) · local<br/>list chapters · map site slug to series/ via series.toml aliases"]
     FETCH["2 · Fetch — public page images only<br/>dedupe mirror copies · verify with PIL"]
     STRIP["3 · Stitch — strip.py<br/>all pages into one vertical strip; page bounds kept"]
-    OCR["4 · OCR — ocr.py<br/>RapidOCR on 1600 px windows, 400 px overlap<br/>LangRec CH or EN · CUDA if onnxruntime-gpu works, else CPU"]
+    OCR["4 · OCR — ocr.py<br/>RapidOCR on 1600 px windows, 400 px overlap<br/>LangRec CH or EN · CUDA, else Intel NPU / iGPU via OpenVINO, else CPU"]
     BUB["5 · Bubbles — bubbles.py<br/>drop lines with score below 0.6 · group lines into bubbles<br/>drop junk: 漫客栈 watermark, credits, scanlator links"]
     GLO["6 · Glossary — glossary.py<br/>series/&lt;slug&gt;/glossary.tsv = required · glossaries/*.tsv = hints<br/>only terms found in the batch; longest match first"]
     TR["7 · Translate — translate.py + llm.py<br/>llama-server on localhost · Qwen3-14B Q4_K_M<br/>batches of 25 bubbles + 20 lines of context · JSON reply<br/>low-score bubbles flagged; model answers empty → skip, original kept"]
-    REN["8 · Render — render.py<br/>flat background: fill with its colour · else OpenCV inpaint<br/>typeset Vietnamese in Patrick Hand, wrap + shrink to fit"]
+    REN["8 · Render — render.py<br/>flat background: fill with its colour · else OpenCV inpaint<br/>typeset Vietnamese (font from series.toml, default Patrick Hand), wrap + shrink to fit"]
     EXP["9 · Export — export.py<br/>split back at page bounds · WebP q80, JPEG if a page is over 16383 px<br/>base64 into one self-contained HTML + reader JS"]
     OUT["output/&lt;slug&gt;_ch&lt;label&gt;_vi.html<br/>(_en-vi.html when the source is English)"]
 
@@ -75,6 +75,7 @@ Total on Colab T4 is about 2.5 min per chapter once the model is loaded, so abou
 mt/                       the pipeline package
   sources/                site adapters: guazi (zh raw, primary), mgeko (en), local folder/.cbz; one file per site
   strip.py ocr.py         stitch pages into a vertical strip; windowed RapidOCR (GPU if onnxruntime-gpu works)
+  ocr_openvino.py         runs the RapidOCR models on the Intel NPU / iGPU (fixed shapes; optional dependency)
   bubbles.py              filter lines, group them into bubbles, drop credits/watermarks
   glossary.py             required (series) and hint (genre) terms; whole-word matching, longest match first
   llm.py translate.py     llama-server lifecycle; batched JSON translation with glossary + context
@@ -89,6 +90,7 @@ docs/findings/            spike/benchmark results (Vietnamese)
 TODO.md                   backlog (Vietnamese); update when tasks start/finish
 docs/design-rules/        binding rules per component (Vietnamese); read before changing that component
                           output-html.md -> mt/export.py
+fonts/                    lettering fonts, gitignored (personal-use licences); selected by `font` in series.toml or `--font`
 dist/manhua-translator.zip  package zip for Colab upload (rebuild after code changes)
 output/                   translated chapters, 1 file each (e.g. against-the-gods_ch634_vi.html)
 ```
@@ -104,7 +106,7 @@ mt render work/<series>/<chapter>                       # after hand-editing tra
 mt setup                                                # download llama.cpp + model + font into $MT_HOME
 ```
 
-To rebuild the Colab zip, include `pyproject.toml`, `mt/**/*.py`, `series/**`, and `glossaries/*.tsv`. Paths must use forward slashes.
+To rebuild the Colab zip, include `pyproject.toml`, `mt/**/*.py`, `series/**`, `glossaries/*.tsv`, and `fonts/*.ttf`. Paths must use forward slashes.
 
 ## Hard rules
 
@@ -126,7 +128,9 @@ To rebuild the Colab zip, include `pyproject.toml`, `mt/**/*.py`, `series/**`, a
 ## Environment facts
 
 **Laptop:** Windows 11, Core Ultra 7 155H, Intel Arc iGPU + NPU, 32 GB RAM, **no NVIDIA/CUDA**, Python 3.12.
-- Local LLM path: llama.cpp **Vulkan** build. ONNX models: OpenVINO or CPU.
+- Local LLM path: llama.cpp **Vulkan** build. Qwen3-8B is clearly worse than 14B (literal names, leftover Chinese), so prefer 14B on Colab.
+- OCR: `pip install openvino` (extra `npu`) enables the NPU. `--ocr-device auto|cuda|npu|igpu|cpu`; auto prefers the NPU over
+  the iGPU because llama.cpp uses the iGPU. The first run compiles the models (~15 s), cached in `%LOCALAPPDATA%/mt/ov_cache`.
 
 **Colab T4** (driven via the Colab MCP). Gotchas, all hit in the spike:
 - **Port 8080 is taken by Colab.** Run llama-server on another port, e.g. 8091.
@@ -134,6 +138,8 @@ To rebuild the Colab zip, include `pyproject.toml`, `mt/**/*.py`, `series/**`, a
   - Without them it **silently runs on CPU** (~1 tok/s).
   - Verify with `nvidia-smi memory.used`, or `llama-server --list-devices`. The default log never mentions CUDA.
 - **Always check `proc.poll()` while waiting for `/health`.**
+- **Never run two `mt translate` at once on a T4**: the second model load fails with CUDA out of memory. `pkill -f` from a
+  `shell=True` call also matches its own shell and leaves the old run alive; kill by PID.
 - **The first request after load is slow** (~14 t/s prompt). Steady state is ~630 t/s prompt and ~18 t/s generation (Qwen3-14B Q4_K_M).
 - **If the MCP reconnects, the notebook UI may look empty** while the kernel and `/content` survive. Probe the kernel variables before re-running anything.
 - **To get files back to the laptop**, use `google.colab.files.download(path)`. Files land in the user's `Downloads` folder.

@@ -11,7 +11,7 @@ from mt import pipeline, runtime
 from mt.export import write_html
 from mt.models import Bubble, Line
 from mt.pipeline import Runner, Settings, render_dir
-from mt.render import fit, render, wrap
+from mt.render import fit, fit_charset, render, wrap
 from mt.sources import LocalSource
 
 
@@ -45,6 +45,24 @@ def test_render_erases_source_and_draws_translation():
     assert inside.shape == (220, 240, 3)
 
 
+def test_missing_punctuation_is_substituted(monkeypatch, tmp_path):
+    font = tmp_path / "f.ttf"
+    font.write_bytes(b"")
+    monkeypatch.setattr("mt.render._has_glyph", lambda path, ch: ch not in "·–")
+    assert fit_charset("Tây Vực·Long Giới – à…", str(font)) == "Tây Vực - Long Giới - à…"
+    assert fit_charset("a·b", None) == "a·b"
+
+
+def test_resolve_font_prefers_named_file_and_falls_back(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MT_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(runtime, "ensure_font", lambda: Path("default.ttf"))
+    (tmp_path / "fonts").mkdir()
+    (tmp_path / "fonts" / "x.ttf").write_bytes(b"")
+    assert runtime.resolve_font("x.ttf") == Path("fonts/x.ttf")
+    assert runtime.resolve_font("missing.ttf") == runtime.resolve_font(None) == Path("default.ttf")
+
+
 def test_render_leaves_skipped_bubbles_untouched():
     strip = bubble_page()
     b = Bubble(0, [120, 100, 281, 119], "X", [], vi=None, skip="unreadable")
@@ -70,7 +88,7 @@ def test_write_html_tall_page_falls_back_to_jpeg(tmp_path):
 
 
 class FakeOCR:
-    gpu = False
+    device = "cpu"
 
     def __init__(self):
         self.calls = 0

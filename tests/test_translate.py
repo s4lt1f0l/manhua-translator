@@ -83,3 +83,11 @@ def test_parallel_mode_translates_everything():
     bs = [B(i, f"L{i}") for i in range(7)]
     translate_bubbles(bs, FakeLLM([echo] * 4), [], "T", batch=2, parallel=3)
     assert [b.vi for b in bs] == [f"vi:L{i}" for i in range(7)]
+
+
+def test_empty_answer_for_clean_ocr_is_asked_again_alone():
+    bs = [B(0, "HELLO"), B(1, "WHY?")]
+    llm = FakeLLM([json.dumps({"1": "Xin chào", "2": ""}), echo])
+    translate_bubbles(bs, llm, [], "T")
+    assert [b.vi for b in bs] == ["Xin chào", "vi:WHY?"]
+    assert "1. WHY?" in llm.prompts[1] and "HELLO" not in llm.prompts[1]

@@ -45,10 +45,11 @@ class Settings:
     parallel: int = 1                # concurrent translation batches (llama-server -np)
     batch: int = 25
     require_gpu: bool = True
-    ocr_gpu: bool | None = None      # None = auto
+    ocr_device: str = "auto"         # auto | cuda | npu | igpu | cpu
     force: bool = False
     win: int = 1600
     overlap: int = 400
+    font: str | None = None          # lettering font (path or file in fonts/); overrides series.toml
     image_format: str = "webp"     # webp | jpeg (embedded page images)
     image_quality: int = 80
 
@@ -60,13 +61,14 @@ class SeriesConfig:
     style: str | None = None
     junk: list[str] = field(default_factory=list)
     glossaries: list[str] = field(default_factory=list)  # names of shared hint glossaries
+    font: str | None = None          # lettering font, see runtime.resolve_font
 
     @classmethod
     def load(cls, series_dir: Path, slug: str) -> "SeriesConfig":
         p = Path(series_dir) / slug / "series.toml"
         d = tomllib.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
         return cls(slug=slug, title=d.get("title", slug.replace("-", " ").title()), style=d.get("style"),
-                   junk=list(d.get("junk", [])), glossaries=list(d.get("glossaries", [])))
+                   junk=list(d.get("junk", [])), glossaries=list(d.get("glossaries", [])), font=d.get("font"))
 
 
 def resolve_slug(series_dir: Path, slug: str) -> str:
@@ -102,7 +104,7 @@ class Runner:
     def ocr(self):
         if self._ocr is None:
             from .ocr import RapidOcrEngine
-            self._ocr = RapidOcrEngine(self.s.src_lang, self.s.ocr_gpu)
+            self._ocr = RapidOcrEngine(self.s.src_lang, self.s.ocr_device)
         return self._ocr
 
     @property
@@ -163,7 +165,7 @@ class Runner:
             lines = ocr_strip(strip, self.ocr, self.s.win, self.s.overlap)
             bubbles = build_bubbles(lines, self.s.src_lang, self.junk)
             m["ocr_s"] = round(time.time() - t, 1)
-            m["ocr_device"] = "cuda" if self.ocr.gpu else "cpu"
+            m["ocr_device"] = self.ocr.device
             write_json(ocr_json, [b.to_dict() for b in bubbles])
             log.info("ch%s: %d pages, %d bubbles, OCR %.0fs", ch.label, len(paths), len(bubbles), m["ocr_s"])
         bubbles = [Bubble.from_dict(d) for d in read_json(ocr_json)]
@@ -193,7 +195,7 @@ class Runner:
     def _render(self, cdir: Path, strip: np.ndarray, bounds: list[int], ch: Chapter) -> dict:
         t = time.time()
         bubbles = [Bubble.from_dict(d) for d in read_json(cdir / "trans.json")]
-        out = render(strip, bubbles, str(runtime.ensure_font()))
+        out = render(strip, bubbles, str(runtime.resolve_font(self.s.font or self.series.font)))
         m = {"render_s": round(time.time() - t, 1)}
         t = time.time()
         dest = write_html(split(out, bounds), f"{self.series.title} – Chương {ch.label}", self.output_path(ch),
