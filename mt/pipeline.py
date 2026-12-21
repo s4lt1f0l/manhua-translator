@@ -21,7 +21,7 @@ import numpy as np
 from . import runtime
 from .bubbles import build_bubbles, compile_junk
 from .export import write_html
-from .glossary import load_glossary
+from .glossary import load_glossary, load_relations
 from .models import Bubble, Chapter
 from .render import render
 from .sources import Source
@@ -87,6 +87,7 @@ class Runner:
         self.source = source
         self.series = SeriesConfig.load(settings.series_dir, slug)
         self.glossary = load_glossary(Path(settings.series_dir) / slug / "glossary.tsv")
+        self.relations = load_relations(Path(settings.series_dir) / slug / "relations.tsv")
         n_required = len(self.glossary)
         for name in self.series.glossaries:
             path = Path(settings.glossary_dir) / f"{name}.tsv"
@@ -97,7 +98,8 @@ class Runner:
         self._ocr = None
         self._server = None
         self._llm = None
-        log.info("series %s: %d required terms, %d hints", slug, n_required, len(self.glossary) - n_required)
+        log.info("series %s: %d required terms, %d hints, %d relations",
+                 slug, n_required, len(self.glossary) - n_required, len(self.relations))
 
     # lazily created heavy components -------------------------------------------------
     @property
@@ -174,7 +176,8 @@ class Runner:
             write_json(trans_json, [])  # no text: don't start the LLM for nothing
         elif self.s.force or not trans_json.exists():
             stats = translate_bubbles(bubbles, self.llm, self.glossary, self.series.title, self.s.src_lang,
-                                      self.series.style, self.s.batch, parallel=self.s.parallel)
+                                      self.series.style, self.s.batch, parallel=self.s.parallel,
+                                      relations=self.relations)
             m["translate_s"] = stats.seconds
             m["llm"] = {"calls": stats.calls, "prompt_tokens": stats.prompt_tokens, "gen_tokens": stats.gen_tokens,
                         "retries": stats.retries, "gen_tps": stats.gen_tps}

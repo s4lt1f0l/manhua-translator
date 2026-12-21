@@ -1,0 +1,21 @@
+# Character relationships and Vietnamese addressing rules for Against the Gods (逆天邪神 – Nghịch Thiên Tà Thần).
+# Matched across the entire chapter whenever any `|`-separated trigger appears in the OCR text.
+# Columns (TAB-separated): triggers	pair	address	origin
+# origin: user = confirmed by the reader (never overwritten) | auto = added by tool/agent, needs review
+triggers	pair	address	origin
+星神帝|吾王|老贼|茉莉|Star God Emperor|Jasmine	Tinh Thần Đế ↔ Mạt Lỵ	cha con ruột nhưng bất hòa. Tinh Thần Đế nói với Mạt Lỵ (kể cả khi tức giận hay áy náy): "ta – con" (không gọi "ngươi"). Mạt Lỵ nói với Tinh Thần Đế: "ta – ngươi" (hận cha, gọi "lão tặc").	auto
+星神帝|吾王|彩脂|Star God Emperor|Caizhi	Tinh Thần Đế ↔ Thải Chi	cha con ruột. Tinh Thần Đế gọi Thải Chi: "ta – con". Thải Chi gọi Tinh Thần Đế: "con – phụ thân / phụ hoàng".	auto
+茉莉|彩脂|Jasmine|Caizhi	Mạt Lỵ ↔ Thải Chi	chị em ruột (Mạt Lỵ là tỷ tỷ, Thải Chi là muội muội). Mạt Lỵ gọi Thải Chi: "tỷ – muội" (lúc lạnh lùng có thể "ta – muội", KHÔNG gọi "ngươi"). Thải Chi gọi Mạt Lỵ: "muội – tỷ / tỷ tỷ" (KHÔNG gọi "ngươi").	auto
+茉莉|Jasmine	Mạt Lỵ ↔ Vân Triệt	sư đồ (tình cảm sâu đậm). Mạt Lỵ gọi Vân Triệt: "ta – ngươi" (miệng cứng rắn, mắng yêu). Vân Triệt gọi Mạt Lỵ: "ta – ngươi" hoặc gọi tên "Mạt Lỵ".	auto
+倾月|夏倾月|Xia Qingyue	Vân Triệt ↔ Hạ Khuynh Nguyệt	vợ chồng (cổ trang). Khi nhận nhau/tình cảm hay lo lắng cho nhau: Vân Triệt xưng "ta" (hoặc "chàng"), gọi vợ "nàng" (hoặc "thiếp"); Hạ Khuynh Nguyệt xưng "thiếp" (hoặc "ta"), gọi chồng "chàng" (KHÔNG gọi "ngươi"). Chỉ khi lạnh nhạt, giả vờ xa cách trước người ngoài hoặc tuyên bố đoạn tuyệt mới dùng "ta – ngươi".	user
+彩脂|姐夫|小茉莉|Caizhi	Thải Chi ↔ Vân Triệt	em vợ – anh rể. Trước khi biết thân phận Vân Triệt: "ta – ngươi". Sau khi biết: Thải Chi gọi "tỷ phu", xưng "muội / ta".	auto
+月神帝|月帝|月无涯|义父|Moon God Emperor	Nguyệt Thần Đế ↔ Hạ Khuynh Nguyệt	nghĩa phụ – nghĩa nữ. Nguyệt Thần Đế gọi Khuynh Nguyệt: "ta – con" hoặc gọi tên. Khuynh Nguyệt gọi Nguyệt Thần Đế: "con / Khuynh Nguyệt – nghĩa phụ / ngài".	auto
+月无垢|无垢	Nguyệt Vô Cấu ↔ Hạ Khuynh Nguyệt	mẹ con ruột. Mẹ gọi con: "ta / mẫu thân – con". Con gọi mẹ: "con – mẫu thân / nương".	auto
+元霸|夏元霸	Hạ Khuynh Nguyệt ↔ Hạ Nguyên Bá	chị em ruột. Khuynh Nguyệt gọi "tỷ – đệ"; Nguyên Bá gọi "đệ – tỷ / tỷ tỷ".	auto
+千叶梵天|梵天	Thiên Diệp Phạm Thiên ↔ Thiên Diệp Ảnh Nhi	cha con ruột. Cha gọi con: "ta – con / Ảnh Nhi". Con gọi cha: "con – phụ thân / phụ hoàng".	auto
+古伯|古烛|Uncle Joe	Cổ bá (Cổ Chúc) ↔ Thiên Diệp Ảnh Nhi	hộ vệ già trung thành – tiểu chủ (Thần Nữ). Cổ bá gọi Ảnh Nhi: "lão nô / ta – Thần Nữ điện hạ / tiểu thư / người".	auto
+云澈哥哥|媚音|水媚音	Thủy Mị Âm ↔ Vân Triệt	Thủy Mị Âm gọi Vân Triệt "Vân Triệt ca ca", tự xưng "Mị Âm / muội / ta".	auto
+水千珩|岳父|贤婿	Thủy Thiên Hành ↔ Vân Triệt	nhạc phụ – hiền tế. Thủy Thiên Hành gọi "hiền tế / Vân Triệt"; Vân Triệt gọi "nhạc phụ / tiền bối".	auto
+云兄弟|破云|火破云	Hỏa Phá Vân ↔ Vân Triệt	huynh đệ bằng hữu. Hỏa Phá Vân gọi "Vân huynh đệ", xưng "ta / huynh".	auto
+禾菱|禾霖|菱儿|霖儿	Hòa Lăng ↔ Hòa Lâm	chị em ruột Mộc Linh (Hòa Lăng là tỷ tỷ, Hòa Lâm là đệ đệ). Xưng hô "tỷ – đệ" (KHÔNG gọi "ngươi").	auto
+神曦|菀蝴|红儿|Hong'er	Thần Hi ↔ Hồng Nhi (Uyển Hồ)	người quen cũ, Thần Hi lớn vai hơn; Hồng Nhi mất trí nhớ nên gọi "đại tỷ tỷ / tỷ tỷ", tự xưng "em / muội". Thần Hi gọi "Uyển Hồ / Hồng Nhi" thân thiết.	auto

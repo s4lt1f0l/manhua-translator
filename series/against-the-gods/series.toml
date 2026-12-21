@@ -1,6 +1,6 @@
 # Per-series settings used in the translation prompt and the credit filter.
 title = "Against the Gods (逆天邪神 – Nghịch Thiên Tà Thần)"
-style = "cổ trang tu tiên: xưng hô ta/ngươi, hắn, lão phu, bổn vương... theo ngữ cảnh và vai vế"
+style = "cổ trang tu tiên: xưng hô đúng quan hệ vai vế (cha/mẹ–con, tỷ/huynh–muội/đệ, sư phụ–đệ tử, bề trên–vãn bối); chỉ dùng ta/ngươi với người lạ, ngang hàng hoặc kẻ thù; giữ giọng điệu tự nhiên (lão phu, bổn vương, bổn công chúa, nô gia... khi hợp nhân vật)"
 # lettering font: file in fonts/ (personal-use licence, not in git); falls back to Patrick Hand when missing
 font = "AnimeAce3-TeddyBear.ttf"
 # site-specific slugs that map to this folder (Chinese raw source: guazimanhua)
@@ -9,8 +9,8 @@ aliases = ["guazimanhua-28874"]
 glossaries = ["xianxia-address"]
 # extra regexes (case-insensitive) for scanlator credits / watermarks seen on this series
 junk = ["cypher", "cyfuer", "quma", "palestine", "balfour",
-  # Chinese raw: publisher watermark 漫客栈 (OCR reads it as 漫客拌/样/祥/排, 得客祥, i漫客…) — whole bubble only,
+  # Chinese raw: publisher watermark 漫客栈 (OCR reads it as 漫客拌/样/祥/排/伴/件/进, 得客祥, 一漫客拌…) — whole bubble/line only,
   # because 客栈 (inn) can appear in dialogue
-  '^\W*i?(?:漫.?[栈拌样祥排档胖]?|[慢得遇凌净]客栈|.?客[拌样祥排档胖])\W*$', "瓜子漫画",
+  '^\W*[一i]?(?:[漫慢].?[栈拌样祥排档胖伴件进]?|[得遇凌净]客栈|.?客[拌样祥排档胖伴件进])\W*$', "瓜子漫画",
   # opening credits page
   "版权所有", "店山", "极明", "小明太极", "纵横(文学|中文网)", "改编原作", "责编", "监制"]

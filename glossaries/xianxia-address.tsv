@@ -84,13 +84,13 @@ Boss	Lão đại	auto	老大: thủ lĩnh băng nhóm
 真人	chân nhân	auto	tu sĩ đạo hạnh cao
 老祖	lão tổ	auto	tổ tiên/người mạnh nhất tông môn
 道长	đạo trưởng	auto	gọi đạo sĩ
-师尊	sư tôn	auto	thầy, kính hơn sư phụ
-师父	sư phụ	auto	thầy trực tiếp
-师傅	sư phụ	auto	thầy
-师兄	sư huynh	auto
-师姐	sư tỷ	auto
-师弟	sư đệ	auto
-师妹	sư muội	auto
+师尊	sư tôn	auto	thầy, kính hơn sư phụ; đi cặp "sư tôn – đệ tử / con"
+师父	sư phụ	auto	thầy trực tiếp; đi cặp "sư phụ – đệ tử / con"
+师傅	sư phụ	auto	thầy; đi cặp "sư phụ – đệ tử / con"
+师兄	sư huynh	auto	đi cặp "sư huynh – sư đệ/sư muội" hoặc "huynh – đệ/muội"
+师姐	sư tỷ	auto	đi cặp "sư tỷ – sư đệ/sư muội" hoặc "tỷ – đệ/muội"
+师弟	sư đệ	auto	đi cặp "sư huynh/sư tỷ – sư đệ" hoặc "huynh/tỷ – đệ"
+师妹	sư muội	auto	đi cặp "sư huynh/sư tỷ – sư muội" hoặc "huynh/tỷ – muội"
 师叔	sư thúc	auto	sư đệ của thầy
 师伯	sư bá	auto	sư huynh của thầy
 师姑	sư cô	auto	sư tỷ/muội của thầy
@@ -120,6 +120,7 @@ Boss	Lão đại	auto	老大: thủ lĩnh băng nhóm
 公子	công tử	auto
 小姐	tiểu thư	auto
 大哥	đại ca	auto
+大姐姐	đại tỷ tỷ	auto	gọi chị gái lớn; đi cặp "đại tỷ / tỷ – muội / đệ / em", không gọi "ngươi"
 大姐	đại tỷ	auto
 老大	lão đại	auto
 This King	Bổn vương	auto	本王: vương giả tự xưng
@@ -137,10 +138,10 @@ Young Lady	Tiểu thư	auto	小姐 (người hầu, hộ vệ gọi con gái nh�
 兄长	huynh trưởng	auto
 本公主	bổn công chúa	auto
 本王	bổn vương	auto
-父王	phụ vương	auto
+父王	phụ vương	auto	con gọi cha là vua; đi cặp "phụ vương – con / nhi thần", cha đáp "ta – con"
 老朽	lão hủ	auto	người già tự xưng khiêm tốn
 令媛	lệnh ái	auto	con gái của ngài (kính xưng)
 小女	tiểu nữ	auto	con gái tôi (khiêm xưng) / cô gái tự xưng
 大哥哥	ca ca	auto	bé gái gọi thanh niên
-姐姐	tỷ tỷ	auto
-妹妹	muội muội	auto
+姐姐	tỷ tỷ	auto	gọi chị gái; đi cặp "tỷ / tỷ tỷ – muội / đệ", không gọi "ngươi"
+妹妹	muội muội	auto	gọi em gái; đi cặp "tỷ / huynh – muội", không gọi "ngươi"

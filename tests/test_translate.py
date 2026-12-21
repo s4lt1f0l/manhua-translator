@@ -1,9 +1,9 @@
 import json
 import re
 
-from mt.glossary import Term
+from mt.glossary import Relation, Term, load_relations, relevant_relations
 from mt.models import Bubble, Line
-from mt.translate import DOUBT, parse_reply, translate_bubbles, user_prompt
+from mt.translate import DOUBT, parse_reply, system_prompt, translate_bubbles, user_prompt
 
 
 def B(i, src, score=0.97):
@@ -77,6 +77,55 @@ def test_empty_answer_marks_bubble_unreadable_and_keeps_others():
     assert (bs[0].vi, bs[0].skip) == ("Xin chào", None)
     assert (bs[1].vi, bs[1].skip) == (None, "unreadable")
     assert DOUBT in llm.prompts[0]
+
+
+def test_relations_loaded_and_matched_case_insensitively(tmp_path):
+    p = tmp_path / "relations.tsv"
+    p.write_text(
+        "# comment\n"
+        "triggers\tpair\taddress\torigin\n"
+        "茉莉|彩脂\tMạt Lỵ ↔ Thải Chi\ttỷ – muội\tauto\n"
+        "Yun|Che\tVân Triệt\tta – ngươi\tuser\n",
+        encoding="utf-8",
+    )
+    rels = load_relations(p)
+    assert len(rels) == 2
+    assert [r.pair for r in relevant_relations(rels, ["这里有彩脂"])] == ["Mạt Lỵ ↔ Thải Chi"]
+    assert relevant_relations(rels, ["YOUNG"]) == []  # whole-word match for Latin
+    assert [r.pair for r in relevant_relations(rels, ["yun is here"])] == ["Vân Triệt"]
+
+
+def test_translate_bubbles_applies_relations_chapter_wide():
+    rels = [Relation(("彩脂", "老贼"), "Mạt Lỵ ↔ Thải Chi", "tỷ – muội")]
+    bs = [B(0, "你好"), B(1, "他来了"), B(2, "彩脂快走")]
+    llm = FakeLLM([echo, echo])
+    translate_bubbles(bs, llm, [], "T", lang="zh", batch=2, relations=rels)
+    # Trigger appears only in batch 2, yet batch 1 still receives the relation
+    assert "Quan hệ & xưng hô nhân vật:" in llm.prompts[0]
+    assert "Mạt Lỵ ↔ Thải Chi: tỷ – muội" in llm.prompts[0]
+    assert "Mạt Lỵ ↔ Thải Chi: tỷ – muội" in llm.prompts[1]
+
+
+def test_short_clean_zh_bubble_not_marked_doubtful():
+    bs = [B(0, "嗯?", score=0.76), B(1, "店山极明", score=0.63)]
+    llm = FakeLLM([json.dumps({"1": "Ừm?", "2": ""})])
+    translate_bubbles(bs, llm, [], "T", lang="zh")
+    assert f"1. 嗯? {DOUBT}" not in llm.prompts[0]
+    assert f"2. 店山极明 {DOUBT}" in llm.prompts[0]
+    assert (bs[0].vi, bs[0].skip) == ("Ừm?", None)
+    assert (bs[1].vi, bs[1].skip) == (None, "unreadable")
+
+
+def test_system_prompt_has_pronoun_rule():
+    sys_p = system_prompt("ATG", "zh", None)
+    assert "Quan hệ & xưng hô nhân vật" in sys_p
+    assert "Tỷ tỷ" in sys_p
+    assert "cư nhiên" in sys_p
+    assert "nguyên lai" in sys_p
+    assert "quấy rầy" in sys_p
+    assert "cho ta câm miệng" in sys_p
+    assert "lôi kiếp" in sys_p
+    assert "ba trăm bảy mươi mốt" in sys_p
 
 
 def test_parallel_mode_translates_everything():
