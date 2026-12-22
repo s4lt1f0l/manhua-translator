@@ -7,6 +7,10 @@ from .models import Bubble, Line
 
 CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff]")
 LATIN = re.compile(r"[A-Za-z]")
+# Sound effects drawn on the art (咚, 轰隆, 啪…) stay untranslated. Spoken interjections (嗯, 哦, 呃, 啊, 哈哈) and
+# action captions (点头, 惊) are not listed on purpose: they are translated.
+SFX = re.compile(r"[咚轰隆砰嘭呯叮铛嗒哒滋嗞吱啪噗嗡唰嗖咻咔嚓喀哗锵铿铮哐咣噼嘎嘀]+|叮当|当当+|沙沙+"
+                 r"|[冬涮划]")  # single characters OCR reads instead of 咚 / 唰
 # scanlator credits / site promos; matched on the text and on the text with spaces removed
 DEFAULT_JUNK = [r"scans\b", r"\.(com|net|org|xyz|io|cc)\b", r"website", r"fasterupdate", r"discord", r"patreon",
                 r"readon\w*\.", r"漫画台"]
@@ -72,6 +76,11 @@ def join_text(texts: list[str], lang: str) -> str:
         else:
             out = (out + " " + t).strip()
     return out
+
+
+def is_sfx(src: str) -> bool:
+    """True when a Chinese bubble holds nothing but a sound effect (punctuation ignored)."""
+    return bool(SFX.fullmatch("".join(CJK.findall(src)))) and not LATIN.search(src)
 
 
 def _meaningful(src: str, lang: str) -> bool:

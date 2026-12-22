@@ -121,17 +121,24 @@ class LlamaServer:
 
 
 class LlmClient:
-    def __init__(self, url: str, temperature: float = 0.3, max_tokens: int = 4000, timeout: float = 900):
+    def __init__(self, url: str, temperature: float = 0.3, max_tokens: int = 4000, timeout: float = 900,
+                 think_max_tokens: int = 12000):
         self.url = url.rstrip("/")
         self.temperature, self.max_tokens, self.timeout = temperature, max_tokens, timeout
+        self.think_max_tokens = think_max_tokens
 
-    def chat(self, system: str, user: str) -> tuple[str, dict]:
-        r = requests.post(self.url + "/v1/chat/completions", timeout=self.timeout, json={
+    def chat(self, system: str, user: str, think: bool = False) -> tuple[str, dict]:
+        """think=False: grammar-constrained translation reply. think=True: Qwen3 reasons first (speaker pass);
+        no grammar, the caller extracts the JSON from the answer."""
+        body = {
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": self.temperature, "max_tokens": self.max_tokens,
-            "grammar": REPLY_GRAMMAR,
-            "chat_template_kwargs": {"enable_thinking": False},  # Qwen3: no <think> block
-        })
+            "temperature": 0.6 if think else self.temperature,
+            "max_tokens": self.think_max_tokens if think else self.max_tokens,
+            "chat_template_kwargs": {"enable_thinking": think},
+        }
+        if not think:
+            body["grammar"] = REPLY_GRAMMAR
+        r = requests.post(self.url + "/v1/chat/completions", timeout=self.timeout, json=body)
         r.raise_for_status()
         j = r.json()
         content = j["choices"][0]["message"]["content"] or ""

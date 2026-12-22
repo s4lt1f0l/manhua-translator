@@ -26,7 +26,7 @@ from .models import Bubble, Chapter
 from .render import render
 from .sources import Source
 from .strip import load_pages, split, stitch
-from .translate import translate_bubbles
+from .translate import load_examples, translate_bubbles
 from .util import read_json, write_json
 
 log = logging.getLogger(__name__)
@@ -47,6 +47,8 @@ class Settings:
     require_gpu: bool = True
     ocr_device: str = "auto"         # auto | cuda | npu | igpu | cpu
     force: bool = False
+    speakers: bool = True            # speaker pass (thinking) before translation
+    prior_lines: int = 8             # last bubbles of the previous chapter used as context
     win: int = 1600
     overlap: int = 400
     font: str | None = None          # lettering font (path or file in fonts/); overrides series.toml
@@ -88,6 +90,7 @@ class Runner:
         self.series = SeriesConfig.load(settings.series_dir, slug)
         self.glossary = load_glossary(Path(settings.series_dir) / slug / "glossary.tsv")
         self.relations = load_relations(Path(settings.series_dir) / slug / "relations.tsv")
+        self.examples = load_examples(Path(settings.series_dir) / slug / "examples.tsv")
         n_required = len(self.glossary)
         for name in self.series.glossaries:
             path = Path(settings.glossary_dir) / f"{name}.tsv"
@@ -98,8 +101,8 @@ class Runner:
         self._ocr = None
         self._server = None
         self._llm = None
-        log.info("series %s: %d required terms, %d hints, %d relations",
-                 slug, n_required, len(self.glossary) - n_required, len(self.relations))
+        log.info("series %s: %d required terms, %d hints, %d relations, %d examples",
+                 slug, n_required, len(self.glossary) - n_required, len(self.relations), len(self.examples))
 
     # lazily created heavy components -------------------------------------------------
     @property
@@ -118,7 +121,7 @@ class Runner:
                 server, libs = runtime.ensure_llama()
                 model = runtime.ensure_model(self.s.model or runtime.default_model())
                 self._server = LlamaServer(server, model, port=self.s.port, parallel=self.s.parallel,
-                                           ctx=8192 * max(1, self.s.parallel), lib_dirs=libs,
+                                           ctx=(20480 if self.s.speakers else 8192) * max(1, self.s.parallel), lib_dirs=libs,
                                            log_path=runtime.home() / "llama-server.log",
                                            require_gpu=self.s.require_gpu).start()
                 url = self._server.url
@@ -138,6 +141,17 @@ class Runner:
     def output_path(self, ch: Chapter) -> Path:
         tag = "vi" if self.s.src_lang == "zh" else "en-vi"
         return Path(self.s.out_dir) / f"{self.series.slug}_ch{ch.label}_{tag}.html"
+
+    def prior_bubbles(self, ch: Chapter) -> list[Bubble]:
+        """Last translated bubbles of the previous chapter (same source language), if it was translated."""
+        if ch.number is None or ch.number != int(ch.number) or self.s.prior_lines <= 0:
+            return []
+        prev = Chapter(index=0, number=ch.number - 1, title="", url="")
+        p = self.chapter_dir(prev) / "trans.json"
+        if not p.exists():
+            return []
+        bs = [b for b in (Bubble.from_dict(d) for d in read_json(p)) if b.vi and not b.skip]
+        return bs[-self.s.prior_lines:]
 
     def fetch(self, ch: Chapter) -> list[Path]:
         raw = self.chapter_dir(ch) / "raw"
@@ -177,10 +191,12 @@ class Runner:
         elif self.s.force or not trans_json.exists():
             stats = translate_bubbles(bubbles, self.llm, self.glossary, self.series.title, self.s.src_lang,
                                       self.series.style, self.s.batch, parallel=self.s.parallel,
-                                      relations=self.relations)
+                                      relations=self.relations, examples=self.examples,
+                                      prior=self.prior_bubbles(ch), speakers=self.s.speakers)
             m["translate_s"] = stats.seconds
             m["llm"] = {"calls": stats.calls, "prompt_tokens": stats.prompt_tokens, "gen_tokens": stats.gen_tokens,
-                        "retries": stats.retries, "gen_tps": stats.gen_tps}
+                        "retries": stats.retries, "gen_tps": stats.gen_tps,
+                        "speakers_labelled": stats.labelled, "speakers_s": stats.speaker_seconds}
             if self._server:
                 m["llm"]["model_load_s"] = getattr(self._server, "load_s", None)
             write_json(trans_json, [b.to_dict() for b in bubbles])

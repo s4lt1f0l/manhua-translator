@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from .bubbles import is_sfx
 from .glossary import Relation, Term, relevant, relevant_relations
 from .models import Bubble
+from .speakers import label_speakers
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +34,7 @@ Quy tắc:
 - Tránh văn phong "convert"/bám trật tự chữ Hán: sắp lại câu đúng ngữ pháp tiếng Việt tự nhiên (ví dụ: 给我+động từ → "động từ… cho ta", KHÔNG viết "cho ta câm miệng"; 把 A 拿下 → "bắt A lại", tránh lạm dụng "đem…"; 竟然/居然 → "lại/vậy mà/không ngờ", KHÔNG dùng "cư nhiên"; 对了 → "đúng rồi", KHÔNG dùng "đối rồi"; 原来 → "thì ra/hóa ra", 原来如此 → "thì ra là vậy", KHÔNG dùng "nguyên lai"; 劳烦 → "làm phiền/nhờ", 打扰 → ưu tiên "làm phiền" khi nói lịch sự/tự nhiên thay vì "quấy rầy").
 - Viết hoa bình thường (không in hoa toàn bộ), câu ngắn gọn tự nhiên, giữ cảm xúc và dấu câu.
 - Dịch sát ý bản gốc, không tự ý bịa thêm câu hay giải thích/chú thích.
+- Dòng có nhãn [Người nói → Người nghe | tự xưng/gọi] ở đầu: nhãn cho biết ai nói với ai và nên xưng hô thế nào. Dùng đúng cặp xưng hô trong nhãn (trừ khi nội dung câu cho thấy rõ nhãn sai). KHÔNG chép nhãn vào bản dịch.
 Trả về đúng một JSON object: key là số thứ tự (chuỗi), value là bản dịch tiếng Việt."""
 
 DEFAULT_STYLE = "tự nhiên, xưng hô phù hợp ngữ cảnh và quan hệ nhân vật"
@@ -48,6 +52,8 @@ class Stats:
     retries: int = 0
     seconds: float = 0.0
     gen_tps: list = field(default_factory=list)
+    labelled: int = 0
+    speaker_seconds: float = 0.0
 
     def add(self, t: dict) -> None:
         self.calls += 1
@@ -57,9 +63,35 @@ class Stats:
             self.gen_tps.append(round(float(t["predicted_per_second"]), 1))
 
 
-def system_prompt(title: str, lang: str, style: str | None) -> str:
-    return SYSTEM_TMPL.format(title=title, src=SRC_NAME.get(lang, lang), doubt=DOUBT,
-                              upper=" (thường là chữ IN HOA)" if lang == "en" else "", style=style or DEFAULT_STYLE)
+TAG = re.compile(r"^\s*\[[^\]\n]*(?:→|\|)[^\]\n]*\]\s*")  # a speaker tag the model copied into its answer
+
+
+def load_examples(path) -> list[tuple[str, str, str]]:
+    """Example translations (TSV: who<TAB>source<TAB>vi[<TAB>note]); shown in the system prompt as a style guide."""
+    from pathlib import Path
+    path = Path(path)
+    if not path.exists():
+        return []
+    out = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        cols = raw.split("\t")
+        if raw.lstrip().startswith("#") or len(cols) < 3 or cols[0].strip() == "who" or not cols[2].strip():
+            continue
+        out.append((cols[0].strip(), cols[1].strip(), cols[2].strip()))
+    return out
+
+
+def system_prompt(title: str, lang: str, style: str | None, examples: list[tuple[str, str, str]] | None = None) -> str:
+    s = SYSTEM_TMPL.format(title=title, src=SRC_NAME.get(lang, lang), doubt=DOUBT,
+                           upper=" (thường là chữ IN HOA)" if lang == "en" else "", style=style or DEFAULT_STYLE)
+    if examples:  # in the system prompt so llama-server reuses the cached prefix across batches
+        s += ("\n\nVí dụ mẫu (chỉ để học cách xưng hô và văn phong, không dịch lại các câu này):\n" +
+              "\n".join(f"- [{w}] {src} → {vi}" for w, src, vi in examples))
+    return s
+
+
+def tagged(b: Bubble) -> str:
+    return f"[{b.who}] {b.src}" if b.who else b.src
 
 
 def user_prompt(items: list[str], doubtful: list[bool], terms: list[Term], context: list[tuple[str, str | None]],
@@ -116,37 +148,54 @@ def translate_batch(llm: Chat, system: str, items: list[str], doubtful: list[boo
 def translate_bubbles(bubbles: list[Bubble], llm: Chat, terms: list[Term], title: str, lang: str = "en",
                       style: str | None = None, batch: int = 25, context_lines: int = 20,
                       doubt_score: float = 0.72, parallel: int = 1,
-                      relations: list[Relation] | None = None) -> Stats:
-    """Fills b.vi; sets b.skip = 'unreadable' when the model returns "" for a bubble.
+                      relations: list[Relation] | None = None, examples: list[tuple[str, str, str]] | None = None,
+                      prior: list[Bubble] | None = None, speakers: bool = False) -> Stats:
+    """Fills b.vi; sets b.skip = 'unreadable' when the model returns "" for a bubble,
+    'sfx' for sound effects (zh only, never sent to the model).
     parallel=1: sequential, context includes previous translations (best consistency).
-    parallel>1: batches run concurrently, context is the preceding source lines only."""
+    parallel>1: batches run concurrently, context is the preceding source lines only.
+    prior: last translated bubbles of the previous chapter (context for the first batch and the speaker pass).
+    speakers: run the speaker pass first (sets b.who; the tags go into the translation prompt)."""
     stats = Stats()
     t0 = time.time()
-    system = system_prompt(title, lang, style)
+    system = system_prompt(title, lang, style, examples)
+    prior = [b for b in (prior or []) if b.vi]
+    if lang == "zh":
+        for b in bubbles:
+            if is_sfx(b.src):
+                b.vi, b.skip = None, "sfx"  # leave the lettering on the art as is
     todo = [b for b in bubbles if not b.skip]
     # Match relations across the whole chapter so early batches still know who is speaking/listening
     chapter_rels = relevant_relations(relations, [b.src for b in todo]) if relations else []
+    if speakers and todo:
+        t1 = time.time()
+        names = [t for t in relevant(terms, [b.src for b in todo]) if t.kind != "hint"]
+        stats.labelled = label_speakers(todo, llm, names, chapter_rels, title, lang,
+                                        prior=[(b.src, b.who or "?") for b in prior], stats=stats)
+        stats.speaker_seconds = round(time.time() - t1, 1)
     batches = [todo[k:k + batch] for k in range(0, len(todo), batch)]
 
     def run(bs: list[Bubble], context: list) -> None:
-        items = [b.src for b in bs]
-        out = translate_batch(llm, system, items, [b.score < doubt_score for b in bs], relevant(terms, items),
+        items = [tagged(b) for b in bs]
+        terms_b = relevant(terms, [b.src for b in bs])
+        out = translate_batch(llm, system, items, [b.score < doubt_score for b in bs], terms_b,
                               context, stats, relations=chapter_rels)
         for b, v in zip(bs, out):
             if not v.strip() and b.score >= doubt_score:  # clean OCR but no answer: ask once more, alone
-                v = translate_batch(llm, system, [b.src], [False], relevant(terms, [b.src]),
+                v = translate_batch(llm, system, [tagged(b)], [False], relevant(terms, [b.src]),
                                     context, stats, retries=0, relations=chapter_rels)[0]
+            v = TAG.sub("", v)
             b.vi = v.strip() or None
             b.skip = None if b.vi else "unreadable"
 
+    done: list[tuple[str, str | None]] = [(tagged(b), b.vi) for b in prior]
     if parallel <= 1:
-        done: list[tuple[str, str | None]] = []
         for bs in batches:
             run(bs, done[-context_lines:])
-            done += [(b.src, b.vi) for b in bs]
+            done += [(tagged(b), b.vi) for b in bs]
     else:
         def ctx_for(k: int) -> list:
-            prev = [b.src for bs in batches[:k] for b in bs][-context_lines:]
+            prev = ([s for s, _ in done] + [tagged(b) for bs in batches[:k] for b in bs])[-context_lines:]
             return [(s, None) for s in prev]
         with ThreadPoolExecutor(parallel) as ex:
             list(ex.map(lambda kb: run(kb[1], ctx_for(kb[0])), enumerate(batches)))

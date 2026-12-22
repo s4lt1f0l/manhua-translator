@@ -1,0 +1,23 @@
+# Example translations shown to the model as a style guide (pronouns by relationship, natural Vietnamese).
+# Written for this file, not copied from the comic. Columns (TAB-separated): who	source	vi	note
+# who = speaker-pass label "Người nói → Người nghe | tự xưng/gọi"
+who	source	vi	note
+Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng	倾月，你怎么一个人站在这里？	Khuynh Nguyệt, sao nàng lại đứng đây một mình?	vợ chồng
+Hạ Khuynh Nguyệt → Vân Triệt | ta/chàng	你不该来的，这里太危险了。	Chàng không nên đến, nơi này quá nguy hiểm.	vợ chồng
+Hạ Khuynh Nguyệt → Vân Triệt | ta/chàng	答应我，好好活下去。	Hứa với ta, chàng phải sống thật tốt.	vợ chồng
+Thải Chi → Mạt Lỵ | muội/tỷ	姐姐，你别丢下我一个人！	Tỷ tỷ, tỷ đừng bỏ muội lại một mình!	chị em
+Mạt Lỵ → Thải Chi | ta/muội	你先走，我来挡住他们。	Muội đi trước, để ta cản bọn chúng.	chị em
+Nguyệt Vô Cấu → Hạ Khuynh Nguyệt | ta/con	孩子，这些年苦了你了。	Con à, những năm qua con đã chịu khổ rồi.	mẹ con
+Hạ Khuynh Nguyệt → Nguyệt Thần Đế | Khuynh Nguyệt/nghĩa phụ	义父，倾月知错了。	Nghĩa phụ, Khuynh Nguyệt biết sai rồi.	nghĩa phụ – nghĩa nữ
+Cổ bá → Thiên Diệp Ảnh Nhi | lão hủ/tiểu thư	小姐放心，老朽去去就回。	Tiểu thư yên tâm, lão hủ đi rồi về ngay.	tôi tớ – chủ
+Thiên Diệp Ảnh Nhi → Cổ bá | ta/ông	古伯，你怎么看？	Cổ bá, ông thấy thế nào?	chủ – lão bộc
+Thiên Diệp Ảnh Nhi → Vân Triệt | ta/ngươi	你以为你逃得掉吗？	Ngươi tưởng mình chạy thoát được sao?	kẻ thù
+Hòa Lăng → Thần Hi | Lăng Nhi/chủ nhân	主人，菱儿求您了。	Chủ nhân, Lăng Nhi cầu xin người.	thị nữ – chủ nhân
+Hòa Lăng → Hạ Khuynh Nguyệt | muội/tỷ	姐姐，你先起来吧。	Tỷ tỷ, tỷ đứng dậy trước đã.	gọi người lớn tuổi hơn
+Mạt Lỵ → kẻ địch | ta/ngươi	原来是你！你竟然还活着！	Thì ra là ngươi! Ngươi vậy mà vẫn còn sống!	原来/竟然
+Nguyệt Thần Đế → thuộc hạ | ta/các ngươi	都给我退下！	Tất cả lui xuống cho ta!	给我
+Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng	咳咳……没事，我还撑得住。	Khụ khụ…… không sao, ta vẫn chịu được.	咳
+Thần Hi → Hòa Lăng | ta/ngươi	唉……罢了。	Haiz…… thôi vậy.	唉
+Vân Triệt → tiền bối | vãn bối/tiền bối	打扰了，晚辈告辞。	Làm phiền rồi, vãn bối xin cáo từ.	打扰
+dẫn truyện | -	三日后	Ba ngày sau	chú thích cảnh
+Thủy Mị Âm → Vân Triệt | Mị Âm/ca ca	云澈哥哥，你终于来啦！	Vân Triệt ca ca, cuối cùng huynh cũng đến rồi!

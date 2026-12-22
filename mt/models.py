@@ -40,6 +40,7 @@ class Bubble:
     lines: list[Line] = field(default_factory=list)
     vi: str | None = None         # translation; edit in trans.json then `mt render`
     skip: str | None = None       # why the bubble is left untouched (e.g. "unreadable")
+    who: str | None = None        # speaker pass label: "Speaker → Listener | pronouns"
 
     @property
     def score(self) -> float:
@@ -47,11 +48,11 @@ class Bubble:
 
     def to_dict(self) -> dict:
         return {
-            "id": self.id, "bb": self.bb, "src": self.src, "vi": self.vi, "skip": self.skip,
+            "id": self.id, "bb": self.bb, "src": self.src, "vi": self.vi, "skip": self.skip, "who": self.who,
             "score": round(self.score, 3), "lines": [asdict(ln) for ln in self.lines],
         }
 
     @classmethod
     def from_dict(cls, d: dict) -> "Bubble":
-        return cls(id=d["id"], bb=list(d["bb"]), src=d["src"], vi=d.get("vi"), skip=d.get("skip"),
+        return cls(id=d["id"], bb=list(d["bb"]), src=d["src"], vi=d.get("vi"), skip=d.get("skip"), who=d.get("who"),
                    lines=[Line(box=ln["box"], text=ln["text"], score=ln["score"]) for ln in d.get("lines", [])])

@@ -111,8 +111,11 @@ class EchoLLM:
     def __init__(self):
         self.prompts = []
 
-    def chat(self, system, user):
+    def chat(self, system, user, think=False):
         self.prompts.append(user)
+        if think:  # speaker pass
+            n = len(re.findall(r"^\d+\. ", user.split("Gán cho các bóng sau:\n", 1)[1], re.M))
+            return "<think>…</think>" + json.dumps({str(i + 1): "Mộ Dung → Vân Triệt | ta/ngươi" for i in range(n)}), {}
         n = len(re.findall(r"^\d+\. ", user.split("Dịch:\n", 1)[1], re.M))
         return json.dumps({str(i + 1): "Chào Vân Triệt" for i in range(n)}), {"prompt_n": 1, "predicted_n": 1}
 
@@ -145,9 +148,11 @@ def test_pipeline_end_to_end_with_cache_and_rerender(tmp_path, chapter_folder, m
     cdir = tmp_path / "work" / "myseries" / "idx1-en"
     trans = json.loads((cdir / "trans.json").read_text(encoding="utf-8"))
     assert [b["vi"] for b in trans] == ["Chào Vân Triệt"]
-    assert "Yun Che = Vân Triệt" in llm.prompts[0]
+    assert [b["who"] for b in trans] == ["Mộ Dung → Vân Triệt | ta/ngươi"]
+    assert "Yun Che = Vân Triệt" in llm.prompts[0]  # speaker pass sees the names too
+    assert "1. [Mộ Dung → Vân Triệt | ta/ngươi] HELLO YUN CHE" in llm.prompts[1]
     m = json.loads((cdir / "metrics.json").read_text(encoding="utf-8"))
-    assert m["pages"] == 2 and m["bubbles"] == 1 and m["llm"]["calls"] == 1
+    assert m["pages"] == 2 and m["bubbles"] == 1 and m["llm"]["calls"] == 2 and m["llm"]["speakers_labelled"] == 1
 
     # second run: OCR and translation come from cache
     r2 = Runner(s, src, "myseries")
@@ -172,6 +177,20 @@ def test_chapter_without_text_does_not_start_llm(tmp_path, monkeypatch):
     r._ocr = FakeOCR()
     monkeypatch.setattr(Runner, "llm", property(lambda self: pytest.fail("LLM must not start")))
     assert len(r.run([src.chapter_from_ref(str(src_dir))])) == 1
+
+
+def test_prior_bubbles_come_from_previous_chapter(tmp_path):
+    from mt.models import Chapter
+    s = Settings(work_dir=tmp_path / "w", series_dir=tmp_path / "series", src_lang="zh", prior_lines=2)
+    r = Runner(s, LocalSource(), "s")
+    d = tmp_path / "w" / "s" / "9"
+    d.mkdir(parents=True)
+    rows = [{"id": i, "bb": [0, 0, 1, 1], "src": f"句{i}", "vi": f"câu {i}", "skip": None} for i in range(4)]
+    rows[3]["vi"], rows[3]["skip"] = None, "sfx"
+    (d / "trans.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    assert [b.vi for b in r.prior_bubbles(Chapter(0, 10.0, "", ""))] == ["câu 1", "câu 2"]
+    assert r.prior_bubbles(Chapter(0, 12.0, "", "")) == []  # no ch11
+    assert r.prior_bubbles(Chapter(3, None, "", "")) == []
 
 
 def test_chapter_from_label_roundtrip():

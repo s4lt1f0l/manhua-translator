@@ -17,8 +17,9 @@ class FakeLLM:
         self.replies = list(replies)
         self.prompts = []
 
-    def chat(self, system, user):
+    def chat(self, system, user, think=False):
         self.prompts.append(user)
+        self.systems = getattr(self, "systems", []) + [system]
         r = self.replies.pop(0)
         if callable(r):
             r = r(user)
@@ -114,6 +115,51 @@ def test_short_clean_zh_bubble_not_marked_doubtful():
     assert f"2. 店山极明 {DOUBT}" in llm.prompts[0]
     assert (bs[0].vi, bs[0].skip) == ("Ừm?", None)
     assert (bs[1].vi, bs[1].skip) == (None, "unreadable")
+
+
+def test_sound_effects_are_skipped_but_interjections_are_translated():
+    bs = [B(0, "轰！"), B(1, "咚咚"), B(2, "冬"), B(3, "嗯?"), B(4, "点头"), B(5, "冬天到了")]
+    llm = FakeLLM([echo])
+    translate_bubbles(bs, llm, [], "T", lang="zh")
+    assert [b.skip for b in bs] == ["sfx", "sfx", "sfx", None, None, None]
+    assert [b.vi is None for b in bs] == [True, True, True, False, False, False]
+    assert "轰" not in llm.prompts[0]
+
+
+def test_speaker_pass_tags_lines_and_tags_are_stripped_from_answers():
+    bs = [B(0, "倾月，你为什么？"), B(1, "这……")]
+    labels = '<think>hai người là vợ chồng</think>{"1": "Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng", "2": "Hạ Khuynh Nguyệt → Vân Triệt | -"}'
+    llm = FakeLLM([labels, json.dumps({"1": "[Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng] Khuynh Nguyệt, vì sao nàng?",
+                                       "2": "Chuyện này……"})])
+    st = translate_bubbles(bs, llm, [Term("倾月", "Khuynh Nguyệt")], "T", lang="zh", speakers=True)
+    assert "倾月 = Khuynh Nguyệt" in llm.prompts[0] and "1. 倾月，你为什么？" in llm.prompts[0]
+    assert "1. [Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng] 倾月，你为什么？" in llm.prompts[1]
+    assert [b.vi for b in bs] == ["Khuynh Nguyệt, vì sao nàng?", "Chuyện này……"]
+    assert bs[0].who == "Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng" and st.labelled == 2
+
+
+def test_failed_speaker_pass_still_translates():
+    bs = [B(0, "你好")]
+    llm = FakeLLM(["no json here", "still nothing", echo])
+    translate_bubbles(bs, llm, [], "T", lang="zh", speakers=True)
+    assert bs[0].who is None and bs[0].vi == "vi:你好"
+    assert "1. 你好" in llm.prompts[2]
+
+
+def test_prior_chapter_context_and_examples_reach_the_prompts():
+    prev = B(9, "你走吧")
+    prev.vi, prev.who = "Chàng đi đi", "Hạ Khuynh Nguyệt → Vân Triệt | ta/chàng"
+    llm = FakeLLM([echo])
+    translate_bubbles([B(0, "不行")], llm, [], "T", lang="zh", prior=[prev],
+                      examples=[("A → B | ta/nàng", "你来了", "Nàng đến rồi")])
+    assert "- [Hạ Khuynh Nguyệt → Vân Triệt | ta/chàng] 你走吧 → Chàng đi đi" in llm.prompts[0]
+    assert "- [A → B | ta/nàng] 你来了 → Nàng đến rồi" in llm.systems[0]
+
+
+def test_parse_speaker_labels():
+    from mt.speakers import parse_labels
+    assert parse_labels('x {"1": "A → B | ta/ngươi", "2": "[bad]"} y', 3) == ["A → B | ta/ngươi", None, None]
+    assert parse_labels("none", 1) is None
 
 
 def test_system_prompt_has_pronoun_rule():
