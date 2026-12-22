@@ -156,6 +156,27 @@ def test_prior_chapter_context_and_examples_reach_the_prompts():
     assert "- [A → B | ta/nàng] 你来了 → Nàng đến rồi" in llm.systems[0]
 
 
+def test_address_repair_replaces_nguoi_when_tag_says_otherwise():
+    bs = [B(0, "倾月，你娘？"), B(1, "滚！"), B(2, "你看轻我了！"), B(3, "你是谁？")]
+    rels = [Relation(("倾月",), "Vân Triệt ↔ Hạ Khuynh Nguyệt", "vợ chồng: ta/nàng – ta/chàng")]
+    labels = json.dumps({"1": "Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng", "2": "Mạt Lỵ → kẻ địch | ta/ngươi",
+                         "3": "Hạ Khuynh Nguyệt → Vân Triệt | ta/chàng",
+                         "4": "Tà Thần → Vân Triệt | ta/chàng"})  # pair not in relations: not trusted
+    first = json.dumps({"1": "Mẫu thân ngươi?", "2": "Cút, ngươi!", "3": "Ngươi coi thường ta rồi!", "4": "Ngươi là ai?"})
+    fix = json.dumps({"1": "Mẫu thân nàng?", "2": "Ngươi coi thường ta!"})  # 2nd line keeps ngươi: rejected
+    llm = FakeLLM([labels, first, fix])
+    st = translate_bubbles(bs, llm, [], "T", lang="zh", speakers=True, relations=rels)
+    assert [b.vi for b in bs] == ["Mẫu thân nàng?", "Cút, ngươi!", "Ngươi coi thường ta rồi!", "Ngươi là ai?"]
+    assert st.repaired == 1
+    assert 'gọi người nghe "nàng"' in llm.prompts[2] and "滚" not in llm.prompts[2] and "你是谁" not in llm.prompts[2]
+
+
+def test_address_of():
+    from mt.translate import address_of
+    assert address_of("A → B | ta/nàng") == ("ta", "nàng")
+    assert address_of("dẫn truyện | -") is None and address_of(None) is None and address_of("A → B | ta/-") is None
+
+
 def test_parse_speaker_labels():
     from mt.speakers import parse_labels
     assert parse_labels('x {"1": "A → B | ta/ngươi", "2": "[bad]"} y', 3) == ["A → B | ta/ngươi", None, None]

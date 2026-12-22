@@ -135,7 +135,7 @@ def chapter_folder(tmp_path):
 
 def test_pipeline_end_to_end_with_cache_and_rerender(tmp_path, chapter_folder, monkeypatch):
     monkeypatch.setattr(runtime, "ensure_font", lambda: tmp_path / "no-font.ttf")
-    s = Settings(work_dir=tmp_path / "work", out_dir=tmp_path / "out", series_dir=tmp_path / "series")
+    s = Settings(work_dir=tmp_path / "work", out_dir=tmp_path / "out", series_dir=tmp_path / "series", speakers=True)
     src = LocalSource()
     r = Runner(s, src, "myseries")
     ocr, llm = FakeOCR(), EchoLLM()

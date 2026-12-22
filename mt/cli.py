@@ -30,7 +30,7 @@ def _settings(a, source) -> Settings:
     return Settings(src_lang=a.src or (source.lang if source else "en"), work_dir=Path(a.work), out_dir=Path(a.out), series_dir=Path(a.series_dir),
                     glossary_dir=Path(a.glossary_dir), model=a.model, llm_url=a.llm_url, port=a.port, parallel=a.parallel, batch=a.batch,
                     require_gpu=not a.cpu, ocr_device=a.ocr_device, font=a.font, force=getattr(a, "force", False),
-                    speakers=not getattr(a, "no_speakers", False))
+                    speakers=getattr(a, "speakers", False))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -67,8 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("ref", help="chapter/series URL, image folder or .cbz")
     s.add_argument("--chap", help="chapter number or range, e.g. 633 or 600-699")
     s.add_argument("--force", action="store_true", help="redo OCR and translation even if cached")
-    s.add_argument("--no-speakers", action="store_true",
-                   help="skip the speaker pass (faster; pronouns between characters get worse)")
+    s.add_argument("--speakers", action="store_true",
+                   help="label speaker -> listener before translating, then repair pronouns (~3.5x slower)")
     s = sub.add_parser("render", parents=[common], help="re-render a chapter after editing its trans.json")
     s.add_argument("chapter_dir")
     s = sub.add_parser("setup", parents=[common], help="download llama.cpp, model and font into the cache")

@@ -54,6 +54,7 @@ class Stats:
     gen_tps: list = field(default_factory=list)
     labelled: int = 0
     speaker_seconds: float = 0.0
+    repaired: int = 0
 
     def add(self, t: dict) -> None:
         self.calls += 1
@@ -92,6 +93,77 @@ def system_prompt(title: str, lang: str, style: str | None, examples: list[tuple
 
 def tagged(b: Bubble) -> str:
     return f"[{b.who}] {b.src}" if b.who else b.src
+
+
+NGUOI = re.compile(r"(?<!\w)ngươi(?!\w)", re.I)
+REPAIR_TMPL = """Các bản dịch dưới đây dùng sai đại từ "ngươi" cho người nghe. Viết lại từng câu, giữ nguyên ý và văn phong,
+chỉ đổi cách xưng hô theo yêu cầu ở mỗi dòng (gọi người nghe đúng như yêu cầu, KHÔNG dùng "ngươi").
+{items}
+/no_think"""
+
+
+def address_of(who: str | None) -> tuple[str, str] | None:
+    """('ta', 'nàng') from 'Vân Triệt → Hạ Khuynh Nguyệt | ta/nàng'; None when there is no usable pair."""
+    if not who or "|" not in who:
+        return None
+    pair = who.split("|", 1)[1].strip()
+    if "/" not in pair:
+        return None
+    me, you = (x.strip() for x in pair.split("/", 1))
+    return (me, you) if me and you and you not in ("-", "?") else None
+
+
+def _names(pair: str) -> list[str]:
+    return [re.sub(r"\(.*?\)", "", x).strip() for x in pair.split("↔")]
+
+
+def known_pair(who: str | None, relations: list[Relation]) -> Relation | None:
+    """The relation row covering the tag's speaker and listener (names match by containment), if any."""
+    if not who or "→" not in who:
+        return None
+    speaker, listener = (x.strip() for x in who.split("|", 1)[0].split("→", 1))
+    same = lambda a, b: bool(a and b) and (a in b or b in a)
+    for r in relations:
+        a, b = _names(r.pair)
+        if (same(speaker, a) and same(listener, b)) or (same(speaker, b) and same(listener, a)):
+            return r
+    return None
+
+
+def repair_address(bubbles: list[Bubble], llm: Chat, system: str, stats: Stats, relations: list[Relation],
+                   batch: int = 20) -> int:
+    """Re-ask lines whose speaker tag says the listener is not addressed as 'ngươi' but the translation says it.
+    Only tags whose speaker and listener form a pair in relations.tsv (and whose form of address appears in that
+    row) are trusted: from text alone the model often mislabels fights (enemies tagged ta/chàng).
+    A fix is kept only if it is non-empty and drops 'ngươi'. Returns the number of fixed bubbles."""
+    todo = []
+    for b in bubbles:
+        pair = address_of(b.who)
+        if not (b.vi and pair and not NGUOI.search(pair[1]) and NGUOI.search(b.vi)):
+            continue
+        rel = known_pair(b.who, relations)
+        if rel and pair[1] in rel.address:
+            todo.append((b, pair))
+    fixed = 0
+    for k in range(0, len(todo), batch):
+        part = todo[k:k + batch]
+        items = "\n".join(f'{i + 1}. [{b.who}] {b.src}\n   Bản dịch cũ: {b.vi}\n   Yêu cầu: tự xưng "{me}", gọi người nghe "{you}"'
+                          for i, (b, (me, you)) in enumerate(part))
+        try:
+            content, timings = llm.chat(system, REPAIR_TMPL.format(items=items))
+            stats.add(timings)
+            out = parse_reply(content, len(part))
+        except Exception as e:
+            log.warning("address repair call failed: %s", e)
+            out = None
+        for (b, _), v in zip(part, out or []):
+            v = TAG.sub("", v).strip()
+            if v and not NGUOI.search(v):
+                b.vi = v
+                fixed += 1
+    if todo:
+        log.info("address repair: %d/%d lines fixed", fixed, len(todo))
+    return fixed
 
 
 def user_prompt(items: list[str], doubtful: list[bool], terms: list[Term], context: list[tuple[str, str | None]],
@@ -199,5 +271,7 @@ def translate_bubbles(bubbles: list[Bubble], llm: Chat, terms: list[Term], title
             return [(s, None) for s in prev]
         with ThreadPoolExecutor(parallel) as ex:
             list(ex.map(lambda kb: run(kb[1], ctx_for(kb[0])), enumerate(batches)))
+    if speakers:
+        stats.repaired = repair_address(todo, llm, system, stats, chapter_rels)
     stats.seconds = round(time.time() - t0, 1)
     return stats

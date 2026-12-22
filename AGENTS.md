@@ -39,7 +39,7 @@ flowchart TD
     OCR["4 · OCR — ocr.py<br/>RapidOCR on 1600 px windows, 400 px overlap<br/>LangRec CH or EN · CUDA, else Intel NPU / iGPU via OpenVINO, else CPU"]
     BUB["5 · Bubbles — bubbles.py<br/>drop lines with score below 0.6 · group lines into bubbles<br/>drop junk: 漫客栈 watermark, credits, scanlator links"]
     GLO["6 · Glossary — glossary.py<br/>series/&lt;slug&gt;/glossary.tsv = required · glossaries/*.tsv = hints<br/>only terms found in the batch; longest match first"]
-    TR["7 · Translate — speakers.py + translate.py + llm.py<br/>llama-server on localhost · Qwen3-14B Q4_K_M<br/>speaker pass (thinking): speaker → listener + pronoun tag per bubble · sound effects skipped<br/>examples.tsv style guide · last lines of the previous chapter as context<br/>batches of 25 bubbles + 20 lines of context · JSON reply<br/>low-score bubbles flagged; model answers empty → skip, original kept"]
+    TR["7 · Translate — speakers.py + translate.py + llm.py<br/>llama-server on localhost · Qwen3-14B Q4_K_M<br/>optional speaker pass (--speakers, thinking): speaker → listener + pronoun tag, then pronoun repair · sound effects skipped<br/>examples.tsv style guide · last lines of the previous chapter as context<br/>batches of 25 bubbles + 20 lines of context · JSON reply<br/>low-score bubbles flagged; model answers empty → skip, original kept"]
     REN["8 · Render — render.py<br/>flat background: fill with its colour · else OpenCV inpaint<br/>typeset Vietnamese (font from series.toml, default Patrick Hand), wrap + shrink to fit"]
     EXP["9 · Export — export.py<br/>split back at page bounds · WebP q80, JPEG if a page is over 16383 px<br/>base64 into one self-contained HTML + reader JS"]
     OUT["output/&lt;slug&gt;_ch&lt;label&gt;_vi.html<br/>(_en-vi.html when the source is English)"]
@@ -79,7 +79,7 @@ mt/                       the pipeline package
   bubbles.py              filter lines, group them into bubbles, drop credits/watermarks
   glossary.py             required (series) and hint (genre) terms; whole-word matching, longest match first
   llm.py translate.py     llama-server lifecycle; batched JSON translation with glossary + context
-  speakers.py             speaker pass: who says each bubble to whom + Vietnamese pronoun pair (`--no-speakers` to skip)
+  speakers.py             speaker pass: who says each bubble to whom + Vietnamese pronoun pair (off by default; `--speakers` to enable, ~3.5x slower)
   render.py export.py     erase/typeset; one self-contained HTML per chapter
   pipeline.py cli.py      cached stages in work/<series>/<chapter>/; `mt` command
 tests/                    offline tests (fake OCR/LLM; fixtures = trimmed real mgeko / guazimanhua HTML)

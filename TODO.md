@@ -49,6 +49,9 @@ Trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong. Mục mới t
   - Thử OCR lại vùng bóng đó: phóng to, đảo màu, hoặc dùng model rec khác.
 - [ ] Chạy trọn một chương trên laptop (Vulkan + Qwen3-8B) để đo thời gian thật.
 - [ ] Đo thử `--parallel 2..4` trên Colab.
+- [~] Bước gán người nói + câu mẫu + sửa xưng hô: "ngươi" sai 60 → 16, từ convert 20 → 2, nhưng thời gian ~14 phút/chương (trước ~4). Kết quả: `docs/findings/2026-12-22-speaker-pass.md`.
+  - Mặc định TẮT (2026-12-22, người đọc chọn: quá chậm); bật bằng `--speakers`. Câu mẫu + ngữ cảnh chương trước vẫn luôn bật.
+  - Nếu bật lại: làm rẻ hơn (không bật thinking?), đo thật bản sửa giới hạn theo `relations.tsv`.
 - [ ] Kiểm tra cảnh báo của onnxruntime-gpu 1.32: `No registered plugin EP device found for 'CUDAExecutionProvider'`. OCR vẫn nhanh gấp khoảng 7 lần, nhưng cần xác nhận cảnh báo này vô hại.
 
 ## Output (xem `docs/design-rules/output-html.md`)

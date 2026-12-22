@@ -47,7 +47,7 @@ class Settings:
     require_gpu: bool = True
     ocr_device: str = "auto"         # auto | cuda | npu | igpu | cpu
     force: bool = False
-    speakers: bool = True            # speaker pass (thinking) before translation
+    speakers: bool = False           # speaker pass (thinking) before translation: ~3.5x GPU time, see docs/findings/2026-12-22-speaker-pass.md
     prior_lines: int = 8             # last bubbles of the previous chapter used as context
     win: int = 1600
     overlap: int = 400
@@ -196,7 +196,8 @@ class Runner:
             m["translate_s"] = stats.seconds
             m["llm"] = {"calls": stats.calls, "prompt_tokens": stats.prompt_tokens, "gen_tokens": stats.gen_tokens,
                         "retries": stats.retries, "gen_tps": stats.gen_tps,
-                        "speakers_labelled": stats.labelled, "speakers_s": stats.speaker_seconds}
+                        "speakers_labelled": stats.labelled, "speakers_s": stats.speaker_seconds,
+                        "address_repaired": stats.repaired}
             if self._server:
                 m["llm"]["model_load_s"] = getattr(self._server, "load_s", None)
             write_json(trans_json, [b.to_dict() for b in bubbles])
